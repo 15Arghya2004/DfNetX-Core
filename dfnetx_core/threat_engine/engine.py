@@ -17,7 +17,7 @@ from dfnetx_core.threat_engine.rdf_runtime.rdf_registry import RDFRegistry
 from dfnetx_core.threat_engine.rdf_runtime.rdf_executor import RDFExecutor
 from dfnetx_core.threat_engine.rdf_runtime.rdf_cache import RDFRuleCache
 from dfnetx_core.threat_engine.rdf_runtime.rdf_hot_reload import RDFHotReloader
-from dfnetx_core.threat_engine.detection.amatcher import EventMatcher
+from dfnetx_core.threat_engine.detection.matcher import EventMatcher
 from dfnetx_core.threat_engine.detection.behavioral_detector import BehavioralDetector
 from dfnetx_core.threat_engine.detection.anomaly_detector import AnomalyDetector
 from dfnetx_core.threat_engine.correlation.sequence_engine import SequenceEngine

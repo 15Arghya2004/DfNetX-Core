@@ -1,0 +1,8 @@
+# reconnaissance.rules - Reconnaissance and Scanning Rules
+# Version: 1.0.0
+
+# 1. Port Scan (MITRE T1046)
+alert tcp $EXTERNAL_NET any -> $HOME_NET any (msg:"RECON TCP Port Scan Attempt"; flags:S; threshold:type limit, track by_src, count 1, seconds 60; classtype:network-scan; reference:mitre,T1046; metadata:version 1, created_at 2026-06-22; sid:2000010; rev:1;)
+
+# 2. Directory Bruteforcing (MITRE T1110)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"RECON Web Directory Brute Force Attempt"; flow:established,to_server; http_uri; content:".php"; threshold:type threshold, track by_src, count 20, seconds 10; classtype:attempted-recon; reference:mitre,T1110; metadata:version 1, created_at 2026-06-22; sid:2000011; rev:1;)

@@ -1,0 +1,17 @@
+# web.rules - Web Application Security Rules
+# Version: 1.0.0
+
+# 1. SQL Injection (OWASP A03:2021-Injection, MITRE T1190)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"WEB-ATTACK SQL Injection Attempt (UNION SELECT)"; flow:established,to_server; http_uri; content:"union"; nocase; content:"select"; nocase; classtype:web-application-attack; reference:mitre,T1190; reference:cve,2020-0001; metadata:version 1, created_at 2026-06-22; sid:2000001; rev:1;)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"WEB-ATTACK SQL Injection Attempt (OR 1=1)"; flow:established,to_server; http_uri; content:"or"; nocase; content:"1=1"; classtype:web-application-attack; reference:mitre,T1190; reference:cve,2020-0001; metadata:version 1, created_at 2026-06-22; sid:2000002; rev:1;)
+
+# 2. Cross-Site Scripting (XSS) (OWASP A03:2021-Injection, MITRE T1190)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"WEB-ATTACK XSS Attempt (Script Tag)"; flow:established,to_server; http_uri; content:"<script>"; nocase; classtype:web-application-attack; reference:mitre,T1190; reference:cve,2020-0002; metadata:version 1, created_at 2026-06-22; sid:2000003; rev:1;)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"WEB-ATTACK XSS Attempt (javascript: alert)"; flow:established,to_server; http_uri; content:"javascript:"; nocase; content:"alert"; nocase; classtype:web-application-attack; reference:mitre,T1190; reference:cve,2020-0002; metadata:version 1, created_at 2026-06-22; sid:2000004; rev:1;)
+
+# 3. Directory Traversal (OWASP A01:2021-Broken Access Control, MITRE T1190 / T1083)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"WEB-ATTACK Directory Traversal Attempt (../)"; flow:established,to_server; http_uri; content:".."; content:"/"; classtype:web-application-attack; reference:mitre,T1083; reference:cve,2020-0003; metadata:version 1, created_at 2026-06-22; sid:2000005; rev:1;)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"WEB-ATTACK Sensitive File Access (/etc/passwd)"; flow:established,to_server; http_uri; content:"etc/passwd"; nocase; classtype:web-application-attack; reference:mitre,T1083; reference:cve,2020-0003; metadata:version 1, created_at 2026-06-22; sid:2000006; rev:1;)
+
+# 4. Command Injection (OWASP A03:2021-Injection, MITRE T1190 / T1059)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"WEB-ATTACK Command Injection Attempt (System Commands)"; flow:established,to_server; http_uri; pcre:"/(?:whoami|id|ipconfig|ifconfig|uname|cat\s+)/i"; classtype:web-application-attack; reference:mitre,T1059; reference:cve,2020-0004; metadata:version 1, created_at 2026-06-22; sid:2000007; rev:1;)

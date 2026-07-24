@@ -13,9 +13,10 @@ import logging
 from datetime import datetime, timezone
 
 # ── Configuration ──────────────────────────────────────────────────────────────
-SURICATA_LOG = os.getenv(
-    "SURICATA_LOG",
-    r"C:\hackathon\suricata\eve.json"
+SURICATA_LOG = (
+    os.getenv("SURICATA_EVE_PATH")
+    or os.getenv("SURICATA_LOG")
+    or "/var/log/suricata/eve.json"
 )
 DFNETX_API_URL = os.getenv(
     "DFNETX_API_URL",

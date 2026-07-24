@@ -1,0 +1,40 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# DfNetX V10 — .dockerignore
+#
+# Excludes test, validation, development, and CI artifacts from the production
+# Docker image. All files listed here remain in the repository for local
+# development and CI/CD pipelines but are NOT shipped to runtime containers.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Test Suites ──────────────────────────────────────────────────────────────
+validation/
+**/tests/
+suricata/test_suricata.py
+
+# ── Git metadata ─────────────────────────────────────────────────────────────
+.git/
+.gitignore
+
+# ── Development environment files ────────────────────────────────────────────
+.env.example
+.env
+
+# ── Python cache ─────────────────────────────────────────────────────────────
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/*.pyd
+**/*.egg-info/
+.pytest_cache/
+
+# ── Documentation & reports (not needed at runtime) ──────────────────────────
+README.md
+API_REFERENCE.md
+DEPLOYMENT.md
+production_readiness_report.md
+
+# ── IDE and editor files ──────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo

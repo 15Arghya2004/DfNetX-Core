@@ -84,14 +84,14 @@ class PredictionService:
         p_store = None
         c_tracker = None
         try:
-            from profiles.profile_store import ProfileStore
-            from campaign_memory.campaign_tracker import CampaignTracker
+            from dfnetx_core.threat_engine.profiles.profile_store import ProfileStore
+            from dfnetx_core.threat_engine.campaign_memory.campaign_tracker import CampaignTracker
             p_store = ProfileStore()
             c_tracker = CampaignTracker()
             profile = p_store.get_profile(source_ip)
             campaign_info = c_tracker.get_active_campaign(source_ip)
-        except ImportError:
-            pass
+        except ImportError as err:
+            logger.warning(f"[PredictionService] ProfileStore/CampaignTracker import failed: {err}")
 
         # Adjust next_attack predictor based on attacker profile
         if profile:
@@ -123,11 +123,11 @@ class PredictionService:
                 profile.predictions.append(next_attack["next_attack"])
             p_store.save_profile(profile)
             try:
-                from context.context_manager import ContextManager
+                from dfnetx_core.threat_engine.context.context_manager import ContextManager
                 cm = ContextManager()
                 cm.increment_prediction_count(source_ip)
-            except ImportError:
-                pass
+            except ImportError as err:
+                logger.warning(f"[PredictionService] ContextManager import failed: {err}")
 
         # Composite forecast
         forecast = {

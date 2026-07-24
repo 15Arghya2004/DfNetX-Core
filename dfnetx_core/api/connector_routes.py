@@ -7,7 +7,7 @@ router = APIRouter(tags=["Connectors"])
 async def list_connectors(request: Request):
     registry = getattr(request.app.state.engines, "connector_registry", None)
     if not registry:
-        raise HTTPException(staatus_code=503, detail="Connector Registry offline")
+        raise HTTPException(status_code=503, detail="Connector Registry offline")
     return registry.get_all_connectors()
 
 @router.post("/{connector_name}/enable")

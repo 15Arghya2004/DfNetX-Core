@@ -1,0 +1,28 @@
+# dfnetx.rules - Unified Rules Entrypoint for DfNetX V10
+# This file is automatically loaded by the Suricata container.
+# It aggregates all active signature sets (local, web, attack, recon, malware).
+# Version: 1.0.0
+
+# ── 1. Local Network Baseline Signatures ──
+alert icmp $EXTERNAL_NET any -> $HOME_NET any (msg:"LOCAL ICMP Ping Detected"; itype:8; classtype:attempted-recon; metadata:version 1, created_at 2026-06-22; sid:2000000; rev:1;)
+
+# ── 2. Web Application Security Signatures ──
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"WEB-ATTACK SQL Injection Attempt (UNION SELECT)"; flow:established,to_server; http_uri; content:"union"; nocase; content:"select"; nocase; classtype:web-application-attack; reference:mitre,T1190; reference:cve,2020-0001; metadata:version 1, created_at 2026-06-22; sid:2000001; rev:1;)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"WEB-ATTACK SQL Injection Attempt (OR 1=1)"; flow:established,to_server; http_uri; content:"or"; nocase; content:"1=1"; classtype:web-application-attack; reference:mitre,T1190; reference:cve,2020-0001; metadata:version 1, created_at 2026-06-22; sid:2000002; rev:1;)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"WEB-ATTACK XSS Attempt (Script Tag)"; flow:established,to_server; http_uri; content:"<script>"; nocase; classtype:web-application-attack; reference:mitre,T1190; reference:cve,2020-0002; metadata:version 1, created_at 2026-06-22; sid:2000003; rev:1;)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"WEB-ATTACK XSS Attempt (javascript: alert)"; flow:established,to_server; http_uri; content:"javascript:"; nocase; content:"alert"; nocase; classtype:web-application-attack; reference:mitre,T1190; reference:cve,2020-0002; metadata:version 1, created_at 2026-06-22; sid:2000004; rev:1;)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"WEB-ATTACK Directory Traversal Attempt (../)"; flow:established,to_server; http_uri; content:".."; content:"/"; classtype:web-application-attack; reference:mitre,T1083; reference:cve,2020-0003; metadata:version 1, created_at 2026-06-22; sid:2000005; rev:1;)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"WEB-ATTACK Sensitive File Access (/etc/passwd)"; flow:established,to_server; http_uri; content:"etc/passwd"; nocase; classtype:web-application-attack; reference:mitre,T1083; reference:cve,2020-0003; metadata:version 1, created_at 2026-06-22; sid:2000006; rev:1;)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"WEB-ATTACK Command Injection Attempt (System Commands)"; flow:established,to_server; http_uri; pcre:"/(?:whoami|id|ipconfig|ifconfig|uname|cat\s+)/i"; classtype:web-application-attack; reference:mitre,T1059; reference:cve,2020-0004; metadata:version 1, created_at 2026-06-22; sid:2000007; rev:1;)
+
+# ── 3. Reconnaissance Signatures ──
+alert tcp $EXTERNAL_NET any -> $HOME_NET any (msg:"RECON TCP Port Scan Attempt"; flags:S; threshold:type limit, track by_src, count 1, seconds 60; classtype:network-scan; reference:mitre,T1046; metadata:version 1, created_at 2026-06-22; sid:2000010; rev:1;)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"RECON Web Directory Brute Force Attempt"; flow:established,to_server; http_uri; content:".php"; threshold:type threshold, track by_src, count 20, seconds 10; classtype:attempted-recon; reference:mitre,T1110; metadata:version 1, created_at 2026-06-22; sid:2000011; rev:1;)
+
+# ── 4. Remote Code Execution Signatures ──
+alert tcp $EXTERNAL_NET any -> $HOME_NET any (msg:"EXPLOIT-RCE Reverse Shell Connection Detected"; flow:established,to_server; content:"/bin/sh"; nocase; classtype:shellcode-detect; reference:mitre,T1059; reference:cve,2021-44228; metadata:version 1, created_at 2026-06-22; sid:2000020; rev:1;)
+alert tcp $EXTERNAL_NET any -> $HOME_NET any (msg:"EXPLOIT-RCE Windows cmd.exe Execution"; flow:established,to_server; content:"cmd.exe"; nocase; classtype:shellcode-detect; reference:mitre,T1059; reference:cve,2021-44228; metadata:version 1, created_at 2026-06-22; sid:2000021; rev:1;)
+
+# ── 5. Malware Command & Control Signatures ──
+alert tcp $HOME_NET any -> $EXTERNAL_NET 4444 (msg:"MALWARE Active Command and Control (C2) on Port 4444"; flow:established,to_server; classtype:malware-backdoor; reference:mitre,T1071; metadata:version 1, created_at 2026-06-22; sid:2000030; rev:1;)
+alert tcp $HOME_NET any -> $EXTERNAL_NET 31337 (msg:"MALWARE Active Command and Control (C2) on Port 31337"; flow:established,to_server; classtype:malware-backdoor; reference:mitre,T1071; metadata:version 1, created_at 2026-06-22; sid:2000031; rev:1;)

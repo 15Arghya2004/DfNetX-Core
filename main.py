@@ -1,5 +1,5 @@
 """
-DfNetX V8 — Enterprise Unified SOC/XDR Platform
+DfNetX V10 — Enterprise Unified SOC/XDR Platform
 Main FastAPI Entrypoint.
 """
 import logging
@@ -101,12 +101,14 @@ async def lifespan(app: FastAPI):
     logger.info("Shutting down DfNetX Core Platform...")
     engines.investigation.shutdown()
     engines.reloader.stop()
+    from dfnetx_core.ml_engine.online_learning import stop_learning_worker
+    stop_learning_worker()
     logger.info("Shutdown complete.")
 
 app = FastAPI(
-    title="DfNetX Core Platform",
-    version="7.0.0",
-    description="Unified DfNetX Cybersecurity Platform",
+    title="DfNetX V10 Core Platform",
+    version="10.0.0",
+    description="Unified DfNetX V10 Cybersecurity Platform",
     lifespan=lifespan
 )
 
@@ -127,7 +129,7 @@ app.include_router(soar_router, prefix="/api/v1/soar")
 
 @app.get("/ready", tags=["Observability"])
 def readiness_probe():
-    return {"status": "ready", "version": "8.0.0"}
+    return {"status": "ready", "version": "10.0.0"}
 
 @app.get("/metrics", tags=["Observability"])
 def metrics_probe():

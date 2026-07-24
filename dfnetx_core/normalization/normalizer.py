@@ -2,12 +2,19 @@
 dfnetx_core/normalization/normalizer.py
 
 Universal Event Normalizer for DfNetX V10.
-Produces EXACTLY the identical schema required for the Threat Engine
-regardless of whether the source is Wazuh or Suricata.
+Delegates source format detection and maps events to CanonicalEvent schema.
 """
 import logging
-import json
-from typing import Dict, Any
+from typing import Optional
+from dfnetx_core.normalization.schema import CanonicalEvent
+from dfnetx_core.normalization.plugins import (
+    normalize_wazuh,
+    normalize_sysmon,
+    normalize_suricata,
+    normalize_zeek,
+    normalize_siem_generic,
+    normalize_generic
+)
 
 logger = logging.getLogger("dfnetx.normalizer")
 
@@ -21,124 +28,35 @@ class EventNormalizer:
             return "wazuh"
         if "event_type" in raw and "src_ip" in raw:
             return "suricata"
+        if "System" in raw and "EventData" in raw:
+            return "sysmon"
+        if "_path" in raw or "ts" in raw:
+            return "zeek"
+        if "eventType" in raw or "syslog_severity" in raw:
+            return "siem"
         return "generic"
 
-    def normalize(self, raw: dict, source: str = None) -> Dict[str, Any]:
+    def normalize(self, raw: dict, source: str = None) -> CanonicalEvent:
         """
-        Normalize a raw event payload into the required flat schema.
-        {
-            source, timestamp, severity, event_type, protocol, 
-            src_ip, dst_ip, src_port, dst_port, mitre, ioc, raw
-        }
+        Normalize a raw event payload into a CanonicalEvent Pydantic model.
         """
         if not source:
             source = self.detect_source(raw)
 
-        # 1. Defaults
-        norm_event = {
-            "source": {"ip": "unknown"},
-            "destination": {"ip": "unknown"},
-            "timestamp": "",
-            "severity": "informational",
-            "event_type": "unknown",
-            "protocol": "unknown",
-            "src_ip": "unknown",
-            "dst_ip": "unknown",
-            "src_port": 0,
-            "dst_port": 0,
-            "mitre": [],
-            "ioc": [],
-            "raw": raw
-        }
-
         try:
             if source == "wazuh":
-                rule = raw.get("rule", {})
-                data = raw.get("data", {})
-                agent = raw.get("agent", {})
-                
-                norm_event["timestamp"] = raw.get("timestamp", "")
-                
-                # Severity
-                lvl = int(rule.get("level", 0))
-                if lvl >= 15: norm_event["severity"] = "critical"
-                elif lvl >= 12: norm_event["severity"] = "high"
-                elif lvl >= 8: norm_event["severity"] = "medium"
-                elif lvl >= 4: norm_event["severity"] = "low"
-                
-                norm_event["event_type"] = "wazuh_alert"
-                norm_event["protocol"] = data.get("protocol", "unknown")
-                
-                # IPs
-                src_ip = data.get("srcip") or data.get("src_ip") or agent.get("ip") or "unknown"
-                dst_ip = data.get("dstip") or data.get("dst_ip") or "unknown"
-                norm_event["src_ip"] = src_ip
-                norm_event["dst_ip"] = dst_ip
-                norm_event["source"]["ip"] = src_ip
-                norm_event["destination"]["ip"] = dst_ip
-                
-                # Ports
-                norm_event["src_port"] = int(data.get("srcport") or data.get("src_port") or 0)
-                norm_event["dst_port"] = int(data.get("dstport") or data.get("dst_port") or 0)
-                
-                # Mitre
-                mitre_list = []
-                waz_mitre = rule.get("mitre", {})
-                if isinstance(waz_mitre, dict):
-                    tids = waz_mitre.get("id", [])
-                    tacts = waz_mitre.get("tactic", [])
-                    if not isinstance(tids, list): tids = [tids]
-                    if not isinstance(tacts, list): tacts = [tacts]
-                    for idx, tid in enumerate(tids):
-                        tac = tacts[idx] if idx < len(tacts) else "unknown"
-                        mitre_list.append({"id": tid, "tactic": tac})
-                norm_event["mitre"] = mitre_list
-
+                return normalize_wazuh(raw)
+            elif source == "sysmon":
+                return normalize_sysmon(raw)
             elif source == "suricata":
-                norm_event["timestamp"] = raw.get("timestamp", "")
-                
-                alert = raw.get("alert", {})
-                sev_num = alert.get("severity", 3)
-                if sev_num == 1: norm_event["severity"] = "critical"
-                elif sev_num == 2: norm_event["severity"] = "high"
-                elif sev_num == 3: norm_event["severity"] = "medium"
-                else: norm_event["severity"] = "low"
-                
-                norm_event["event_type"] = raw.get("event_type", "unknown")
-                norm_event["protocol"] = raw.get("proto", "unknown")
-                
-                src_ip = raw.get("src_ip", "unknown")
-                dst_ip = raw.get("dest_ip", "unknown")
-                norm_event["src_ip"] = src_ip
-                norm_event["dst_ip"] = dst_ip
-                norm_event["source"]["ip"] = src_ip
-                norm_event["destination"]["ip"] = dst_ip
-                norm_event["src_port"] = int(raw.get("src_port", 0))
-                norm_event["dst_port"] = int(raw.get("dest_port", 0))
-                
-                norm_event["mitre"] = [] # Extracted later by Threat Engine via rule mapping
-
+                return normalize_suricata(raw)
+            elif source == "zeek":
+                return normalize_zeek(raw)
+            elif source == "siem":
+                return normalize_siem_generic(raw)
             else:
-                # Generic fallback extraction
-                norm_event["timestamp"] = raw.get("timestamp", "")
-                norm_event["event_type"] = raw.get("event_type", "unknown")
-                norm_event["severity"] = raw.get("severity", "informational")
-                src_ip = raw.get("src_ip") or raw.get("source", {}).get("ip") or "unknown"
-                dst_ip = raw.get("dst_ip") or raw.get("destination", {}).get("ip") or "unknown"
-                norm_event["src_ip"] = src_ip
-                norm_event["dst_ip"] = dst_ip
-                norm_event["source"]["ip"] = src_ip
-                norm_event["destination"]["ip"] = dst_ip
-
-            # IOC Extraction (basic hash extraction to fulfill ioc field)
-            iocs = []
-            payload_str = json.dumps(raw)
-            import re
-            hashes = set(re.findall(r'\b[a-fA-F0-9]{64}\b', payload_str)) # SHA256
-            for h in hashes: iocs.append({"type": "sha256", "value": h})
-            norm_event["ioc"] = iocs
-
+                return normalize_generic(raw)
         except Exception as e:
             logger.error(f"[Normalizer] Error normalizing {source} event: {e}")
-
-        return {"event": norm_event}
+            # Return a blank CanonicalEvent with raw_event stored to not drop the event
+            return CanonicalEvent(raw_event=raw)

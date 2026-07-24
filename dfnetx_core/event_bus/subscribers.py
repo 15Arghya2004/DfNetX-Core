@@ -108,6 +108,13 @@ def init_subscribers(engines):
     def handle_incident(msg):
         incident = msg.get("incident")
 
+        try:
+            from dfnetx_core.ml_engine.engine import get_ml_engine
+            ml_engine = get_ml_engine()
+            incident = ml_engine.process_incident(incident)
+        except Exception as e:
+            logger.error(f"[ML Engine] Failed to process incident: {e}")
+
         if engines.event_store:
             engines.event_store.store_incident(incident)
 

@@ -5,7 +5,7 @@ from .campaign_store import CampaignStore
 logger = logging.getLogger("dfnetx.threat_engine.campaign_memory")
 
 try:
-    from models.mitre_campaign_patterns import MitreCampaignClassifier
+    from dfnetx_core.prediction_engine.models.mitre_campaign_patterns import MitreCampaignClassifier
 except ImportError:
     class MitreCampaignClassifier:
         def classify(self, stages):

@@ -66,6 +66,7 @@ services:
     volumes:
       - suricata-logs:/var/log/suricata
       - ./suricata:/etc/suricata/rules:ro
+      - ./suricata/suricata.yaml:/etc/suricata/suricata.yaml:ro
     command: >
       suricata -c /etc/suricata/suricata.yaml
       --af-packet
