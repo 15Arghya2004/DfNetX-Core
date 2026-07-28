@@ -1,10 +1,10 @@
 %YAML 1.1
 ---
-suricata-version: "6.0"
+suricata-version: "8.0"
 
 vars:
   address-groups:
-    HOME_NET: "[192.168.0.0/16,10.0.0.0/8,172.16.0.0/12]"
+    HOME_NET: "[172.20.0.0/16]"
     EXTERNAL_NET: "!$HOME_NET"
   port-groups:
     HTTP_PORTS: "80"
@@ -23,7 +23,6 @@ outputs:
             payload-buffer-size: 4kb # limit payload buffer size
             payload-printable: yes   # print payload as readable ASCII
             packet: yes              # package original packet details
-            http: yes                # http details
             metadata: yes            # rules metadata
         - anomaly:
             enabled: yes
@@ -47,10 +46,21 @@ af-packet:
     cluster-id: 99
     cluster-type: cluster_flow
     defrag: yes
+    use-mmap: yes
+    tpacket-v3: yes
 
 classification-file: /etc/suricata/rules/classification.config
 reference-config-file: /etc/suricata/rules/reference.config
 threshold-config-file: /etc/suricata/rules/threshold.config
 
 rule-files:
-  - /etc/suricata/rules/dfnetx.rules
+  - /etc/suricata/rules/rules/01_local.rules
+  - /etc/suricata/rules/rules/02_web.rules
+  - /etc/suricata/rules/rules/03_recon.rules
+  - /etc/suricata/rules/rules/04_exploit.rules
+  - /etc/suricata/rules/rules/05_malware.rules
+  - /etc/suricata/rules/rules/06_bruteforce.rules
+  - /etc/suricata/rules/rules/07_dns.rules
+  - /etc/suricata/rules/rules/08_tls.rules
+  - /etc/suricata/rules/rules/09_protocol.rules
+  - /etc/suricata/rules/rules/10_c2.rules

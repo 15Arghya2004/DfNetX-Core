@@ -17,8 +17,8 @@
         "all": [
             {
                 "field": "event_type",
-                "operator": "equals",
-                "value": "ticket_request"
+                "operator": "in",
+                "value": ["ticket_request", "alert", "wazuh_alert"]
             }
         ]
     },

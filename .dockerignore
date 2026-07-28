@@ -18,6 +18,7 @@ suricata/test_suricata.py
 # ── Development environment files ────────────────────────────────────────────
 .env.example
 .env
+.venv
 
 # ── Python cache ─────────────────────────────────────────────────────────────
 **/__pycache__/

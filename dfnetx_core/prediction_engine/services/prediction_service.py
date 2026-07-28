@@ -71,12 +71,16 @@ class PredictionService:
         path.update(alert_contract)
 
         # Run all predictors
-        next_attack  = self.next_predictor.predict(path)
-        compromise   = self.compromise_predictor.predict(
-            path,
-            hostname=alert_contract.get("affected_host")
-        )
-        escalation   = self.escalation_predictor.predict(path)
+        try:
+            next_attack  = self.next_predictor.predict(path)
+            compromise   = self.compromise_predictor.predict(
+                path,
+                hostname=alert_contract.get("affected_host")
+            )
+            escalation   = self.escalation_predictor.predict(path)
+        except Exception as e:
+            logger.warning(f"[PredictionService] Skipping prediction due to model/inference error: {e}")
+            return {}
 
         # Get profiles / campaign info if available
         profile = None
@@ -129,6 +133,14 @@ class PredictionService:
             except ImportError as err:
                 logger.warning(f"[PredictionService] ContextManager import failed: {err}")
 
+        from dfnetx_core.prediction_engine.scoring.decision_exporter import PredictionDecisionExporter
+        decision_tree = PredictionDecisionExporter().export_decision_tree(
+            path=path,
+            next_attack_result=next_attack,
+            compromise_result=compromise,
+            escalation_result=escalation
+        )
+
         # Composite forecast
         forecast = {
             "source_ip":         source_ip,
@@ -146,6 +158,11 @@ class PredictionService:
             "escalation":        escalation,
             "campaign":          campaign,
             "forecast_timeline": timeline,
+            "supporting_evidence": alert_contract.get("supporting_evidence") or [alert_contract.get("alert_id")],
+            "supporting_mitre": [next_attack["technique"]],
+            "validation_sources": alert_contract.get("sources") or [alert_contract.get("source_type")],
+            "decision_tree":     decision_tree,
+            "evidence_node_id":  f"node-pred-{source_ip}",
             "generated_at":      datetime.now(timezone.utc).isoformat(),
         }
 
@@ -159,8 +176,42 @@ class PredictionService:
             forecast["probability"],
             forecast["confidence"],
             forecast["risk_level"],
-            campaign.get("likely_campaign"),
+            forecast["campaign"]
         )
+
+        return forecast
+
+    def ingest_incident(self, incident: dict) -> dict:
+        """
+        Processes a correlated incident to boost confidence and enrich predictions.
+        """
+        source_ip = incident.get("source_ip", "unknown")
+        if source_ip == "unknown":
+            return {}
+
+        # Create or update AttackPath with incident alerts
+        if source_ip not in self._paths:
+            self._paths[source_ip] = AttackPath(source_ip=source_ip)
+            logger.info("[PredictionService] Tracking incident for IP: %s", source_ip)
+
+        path = self._paths[source_ip]
+        for alert in incident.get("alerts", []):
+            path.update(alert)
+
+        # Generate a forecast but with incident context
+        forecast = self.ingest_alert({
+            "source_ip": source_ip,
+            "supporting_evidence": incident.get("supporting_evidence", []),
+            "sources": incident.get("sources", []),
+            "affected_host": incident.get("affected_host", "")
+        })
+
+        # Boost confidence for correlated cross-source incidents
+        if len(incident.get("sources", [])) >= 2:
+            forecast["confidence"] = min(99, forecast["confidence"] + 15)
+
+        # Persist the updated forecast
+        self.store.save(forecast)
         return forecast
 
     def get_live_paths(self) -> list:

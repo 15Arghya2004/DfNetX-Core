@@ -33,7 +33,7 @@ class OnlineThreatClassifier:
         idx = int(np.argmax(probas))
         return self.categories[idx], float(probas[idx])
 
-    def update(self, x: np.ndarray, true_category: str, lr: float = LEARNING_RATE_CLASSIFIER):
+    def update(self, x: np.ndarray, true_category: str, lr: float = LEARNING_RATE_CLASSIFIER, bias_only: bool = False):
         """Updates model parameters using Stochastic Gradient Descent (SGD)."""
         if true_category not in self.class_to_idx:
             logger.warning(f"Category {true_category} not in registry schema. Skipping update.")
@@ -45,5 +45,6 @@ class OnlineThreatClassifier:
         for c in range(self.num_classes):
             target = 1.0 if c == target_idx else 0.0
             grad = probas[c] - target
-            self.weights[c] -= lr * grad * x
+            if not bias_only:
+                self.weights[c] -= lr * grad * x
             self.biases[c] -= lr * grad

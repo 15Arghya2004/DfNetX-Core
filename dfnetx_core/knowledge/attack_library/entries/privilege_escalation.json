@@ -1,0 +1,57 @@
+[
+  {
+    "attack_id": "SKB-PE-001",
+    "attack_name": "Exploitation for Privilege Escalation",
+    "mitre_technique": "T1068",
+    "mitre_tactic": "Privilege Escalation",
+    "description": "Adversary exploits a software vulnerability to gain elevated privileges on the target system, transitioning from a standard user to SYSTEM or root. Frequently follows initial execution on a compromised host.",
+    "severity": "critical",
+    "indicators": [
+      "Kernel exploit payload in process memory",
+      "Token impersonation or manipulation (SeImpersonatePrivilege abuse)",
+      "Spawning cmd.exe or powershell.exe as SYSTEM from a non-SYSTEM parent",
+      "Named pipe impersonation attempts",
+      "Unexpected elevation of process privileges in token audit logs",
+      "Windows Event ID 4672 (Special privileges assigned to new logon) for non-admin accounts"
+    ],
+    "detection_logic": "Monitor Event ID 4672 for privilege assignment to non-administrative accounts. Detect token impersonation via Sysmon pipe connection events. Alert on processes transitioning to SYSTEM integrity level from a lower level. Detect known exploit patterns via AV/EDR behavioral rules for PrintNightmare, Potato exploits, and kernel exploits.",
+    "recommended_actions": [
+      "Immediately isolate the affected host from the network",
+      "Apply relevant OS and software patches to close the exploited vulnerability",
+      "Terminate all processes running under the elevated account",
+      "Review all actions taken after privilege escalation",
+      "Reset all credentials accessible from the elevated session"
+    ],
+    "response_playbook": {
+      "name": "Privilege Escalation Response Playbook",
+      "steps": [
+        "1. Confirm privilege escalation via Event ID 4672 or EDR telemetry",
+        "2. Identify the exploitation vector (CVE, misconfiguration, token abuse)",
+        "3. Isolate the affected host from production network",
+        "4. Terminate all elevated processes spawned by the attacker",
+        "5. Collect memory dump and process snapshot for forensics",
+        "6. Apply emergency patch for exploited vulnerability",
+        "7. Review all actions performed under elevated privileges",
+        "8. Audit for lateral movement, credential dumping, or persistence",
+        "9. Reset Domain Admin and local admin credentials",
+        "10. Report CVE to vulnerability management team for patch prioritization"
+      ]
+    },
+    "related_techniques": ["T1055", "T1134", "T1078", "T1110"],
+    "next_likely_techniques": ["T1110", "T1021", "T1003"],
+    "next_likely_stages": ["Credential Access", "Lateral Movement"],
+    "references": [
+      "https://attack.mitre.org/techniques/T1068/",
+      "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+    ],
+    "category": "Privilege Escalation",
+    "tags": ["exploit", "privilege-escalation", "kernel", "token", "system"],
+    "future_extension_metadata": {
+      "sigma_rule_ids": [],
+      "yara_rule_ids": [],
+      "cve_ids": ["CVE-2021-34527", "CVE-2022-21999"],
+      "threat_actor_associations": ["APT41", "Conti Group"],
+      "malware_family_associations": ["Cobalt Strike", "Metasploit"]
+    }
+  }
+]

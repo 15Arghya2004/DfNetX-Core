@@ -82,13 +82,15 @@ class InvestigationStudioEngine:
         output_path = os.path.join(self.exports_dir, f"{incident_id}.json")
         return self.json_exporter.export(report, output_path)
 
-    def export_pdf(self, incident_id: str) -> str:
+    def export_pdf(self, incident_id: str, report_type: str = "technical") -> str:
         report = self.get_incident(incident_id)
         if not report:
             return None
         import os
-        output_path = os.path.join(self.exports_dir, f"{incident_id}.pdf")
-        return self.pdf_exporter.export(report, output_path)
+        filename = f"{incident_id}_{report_type}.pdf" if report_type != "technical" else f"{incident_id}.pdf"
+        output_path = os.path.join(self.exports_dir, filename)
+        report_data = report.get("report_data") or report
+        return self.pdf_exporter.export(report_data, output_path, report_type=report_type)
 
     def get_status(self) -> dict:
         return {

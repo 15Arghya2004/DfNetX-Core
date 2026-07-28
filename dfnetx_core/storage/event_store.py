@@ -17,10 +17,35 @@ import sqlite3
 import hashlib
 import logging
 import threading
+import functools
 from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any
 
 logger = logging.getLogger("dfnetx.event_store")
+
+def with_db_retry(max_retries: int = 5, backoff_factor: float = 0.05):
+    """Decorator to retry SQLite operations on 'database is locked' operational errors."""
+    def decorator(func):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            last_err = None
+            for attempt in range(max_retries):
+                try:
+                    return func(*args, **kwargs)
+                except sqlite3.OperationalError as e:
+                    if "locked" in str(e).lower() or "busy" in str(e).lower():
+                        last_err = e
+                        sleep_time = backoff_factor * (2 ** attempt)
+                        logger.warning("[SQLite Retry] Database locked during %s (attempt %d/%d). Retrying in %.3fs...",
+                                       func.__name__, attempt + 1, max_retries, sleep_time)
+                        time.sleep(sleep_time)
+                    else:
+                        raise
+            if last_err:
+                logger.error("[SQLite Retry] Exceeded max retries for %s due to lock: %s", func.__name__, last_err)
+                raise last_err
+        return wrapper
+    return decorator
 
 _store_instance: Optional["EventStore"] = None
 _store_lock = threading.Lock()
@@ -62,8 +87,9 @@ class EventStore:
     # ── Connection ─────────────────────────────────────────────────────────────
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path, timeout=15)
+        conn = sqlite3.connect(self.db_path, timeout=30.0)
         conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=30000")
         conn.execute("PRAGMA synchronous=NORMAL")
         conn.row_factory = sqlite3.Row
         return conn
@@ -84,7 +110,8 @@ class EventStore:
                     severity    TEXT,
                     timestamp   TEXT,
                     payload     TEXT    NOT NULL,
-                    ingested_at TEXT    DEFAULT (datetime('now','utc'))
+                    ingested_at TEXT    DEFAULT (datetime('now','utc')),
+                    created_at  TEXT    DEFAULT (datetime('now','utc'))
                 );
                 CREATE INDEX IF NOT EXISTS idx_re_source    ON raw_events(source);
                 CREATE INDEX IF NOT EXISTS idx_re_src_ip    ON raw_events(src_ip);
@@ -166,6 +193,7 @@ class EventStore:
                     created_at  TEXT DEFAULT (datetime('now','utc')),
                     updated_at  TEXT DEFAULT (datetime('now','utc'))
                 );
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_investigation_incident_id ON investigation(incident_id);
 
                 CREATE TABLE IF NOT EXISTS incidents (
                     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -186,8 +214,30 @@ class EventStore:
                     hostname    TEXT,
                     criticality TEXT DEFAULT 'medium',
                     owner       TEXT,
+                    tags        TEXT DEFAULT '',
                     last_seen   TEXT DEFAULT (datetime('now','utc'))
                 );
+
+                CREATE TABLE IF NOT EXISTS evidence_nodes (
+                    node_id      TEXT PRIMARY KEY,
+                    node_type    TEXT NOT NULL,
+                    ref_id       TEXT NOT NULL,
+                    node_hash    TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    created_at   TEXT DEFAULT (datetime('now','utc'))
+                );
+                CREATE INDEX IF NOT EXISTS idx_ev_nodes_ref  ON evidence_nodes(ref_id);
+                CREATE INDEX IF NOT EXISTS idx_ev_nodes_type ON evidence_nodes(node_type);
+
+                CREATE TABLE IF NOT EXISTS evidence_edges (
+                    edge_id        TEXT PRIMARY KEY,
+                    parent_node_id TEXT NOT NULL,
+                    child_node_id  TEXT NOT NULL,
+                    relation_type  TEXT NOT NULL,
+                    created_at     TEXT DEFAULT (datetime('now','utc'))
+                );
+                CREATE INDEX IF NOT EXISTS idx_ev_edges_parent ON evidence_edges(parent_node_id);
+                CREATE INDEX IF NOT EXISTS idx_ev_edges_child  ON evidence_edges(child_node_id);
 
                 CREATE TABLE IF NOT EXISTS users (
                     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -195,41 +245,191 @@ class EventStore:
                     role        TEXT DEFAULT 'analyst',
                     last_login  TEXT
                 );
+
+                CREATE TABLE IF NOT EXISTS invalid_events (
+                    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                    validation_error TEXT,
+                    missing_fields  TEXT,
+                    connector       TEXT,
+                    timestamp       TEXT,
+                    payload         TEXT NOT NULL,
+                    reason          TEXT,
+                    created_at      TEXT DEFAULT (datetime('now','utc'))
+                );
+                CREATE INDEX IF NOT EXISTS idx_ie_connector ON invalid_events(connector);
+
+                CREATE TABLE IF NOT EXISTS normalized_events (
+                    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_id    TEXT UNIQUE,
+                    timestamp   TEXT,
+                    event_type  TEXT,
+                    severity    TEXT,
+                    src_ip      TEXT,
+                    dest_ip     TEXT,
+                    payload     TEXT NOT NULL,
+                    created_at  TEXT DEFAULT (datetime('now','utc'))
+                );
+                CREATE INDEX IF NOT EXISTS idx_ne_event_id   ON normalized_events(event_id);
+                CREATE INDEX IF NOT EXISTS idx_ne_event_type ON normalized_events(event_type);
+                CREATE INDEX IF NOT EXISTS idx_ne_src_ip     ON normalized_events(src_ip);
+
+                CREATE TABLE IF NOT EXISTS threat_detections (
+                    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+                    rule_id            TEXT,
+                    rule_name          TEXT,
+                    triggered          INTEGER DEFAULT 0,
+                    matched_fields     TEXT,
+                    matched_conditions TEXT,
+                    execution_time_ms  REAL,
+                    reason             TEXT,
+                    event_id           TEXT,
+                    created_at         TEXT DEFAULT (datetime('now','utc'))
+                );
+                CREATE INDEX IF NOT EXISTS idx_td_event_id ON threat_detections(event_id);
+                CREATE INDEX IF NOT EXISTS idx_td_rule_id  ON threat_detections(rule_id);
+
+                CREATE TABLE IF NOT EXISTS correlation_chains (
+                    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                    chain_id    TEXT UNIQUE,
+                    source_ip   TEXT,
+                    risk_score  REAL,
+                    alert_count INTEGER,
+                    stage       TEXT,
+                    payload     TEXT,
+                    created_at  TEXT DEFAULT (datetime('now','utc'))
+                );
+                CREATE INDEX IF NOT EXISTS idx_cc_chain_id ON correlation_chains(chain_id);
+                CREATE INDEX IF NOT EXISTS idx_cc_src_ip   ON correlation_chains(source_ip);
+
+                CREATE TABLE IF NOT EXISTS collector_health (
+                    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+                    connector      TEXT UNIQUE,
+                    status         TEXT DEFAULT 'connected',
+                    last_event_time TEXT,
+                    events_per_sec REAL DEFAULT 0.0,
+                    dropped_count  INTEGER DEFAULT 0,
+                    queue_delay    REAL DEFAULT 0.0,
+                    last_heartbeat  TEXT DEFAULT (datetime('now','utc'))
+                );
+                CREATE INDEX IF NOT EXISTS idx_ch_connector ON collector_health(connector);
+
+                CREATE TABLE IF NOT EXISTS audit_logs (
+                    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+                    module            TEXT,
+                    event             TEXT,
+                    status            TEXT,
+                    message           TEXT,
+                    execution_time_ms REAL,
+                    created_at        TEXT DEFAULT (datetime('now','utc'))
+                );
+                CREATE INDEX IF NOT EXISTS idx_al_module ON audit_logs(module);
+
+                CREATE TABLE IF NOT EXISTS dlq_events (
+                    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_id        TEXT,
+                    connector       TEXT,
+                    error_details   TEXT,
+                    raw_payload     TEXT,
+                    created_at      TEXT DEFAULT (datetime('now','utc'))
+                );
+                CREATE INDEX IF NOT EXISTS idx_dlq_connector ON dlq_events(connector);
             """)
+            try:
+                conn.execute("ALTER TABLE assets ADD COLUMN tags TEXT DEFAULT ''")
+            except sqlite3.OperationalError:
+                pass
+
+            try:
+                current_columns = [row[1] for row in conn.execute("PRAGMA table_info(raw_events)").fetchall()]
+                if "created_at" not in current_columns:
+                    conn.execute("ALTER TABLE raw_events ADD COLUMN created_at TEXT DEFAULT (datetime('now','utc'))")
+                    conn.execute("CREATE INDEX IF NOT EXISTS idx_re_created ON raw_events(created_at)")
+            except sqlite3.OperationalError:
+                pass
+
             conn.commit()
         finally:
             conn.close()
 
     # ── Write: Raw Events ──────────────────────────────────────────────────────
 
+    @with_db_retry()
     def store_event(self, raw_event: dict, source: str = "unknown") -> bool:
         """
         Persist a raw inbound event. Deduplicates by content hash.
         source: 'suricata' | 'wazuh' | 'generic'
         """
         try:
+            if isinstance(source, dict):
+                source = source.get("name") or source.get("type") or "generic"
+            source = str(source) if source else "unknown"
             event_hash = hashlib.sha256(
                 json.dumps(raw_event, sort_keys=True, default=str).encode()
             ).hexdigest()[:32]
 
-            event_type = raw_event.get("event_type") or raw_event.get("type") or "unknown"
+            event_type = (
+                raw_event.get("event_type")
+                or raw_event.get("type")
+                or (raw_event.get("event") or {}).get("event_type")
+                or (raw_event.get("raw") or {}).get("event_type")
+                or "unknown"
+            )
+            raw_inner = raw_event.get("raw") if isinstance(raw_event.get("raw"), dict) else {}
+            event_wrapped = raw_event.get("event") if isinstance(raw_event.get("event"), dict) else {}
+            source_data = raw_event.get("source") if isinstance(raw_event.get("source"), dict) else {}
+            destination = raw_event.get("destination") if isinstance(raw_event.get("destination"), dict) else {}
+            raw_source = raw_inner.get("source") if isinstance(raw_inner.get("source"), dict) else {}
+            raw_destination = raw_inner.get("destination") if isinstance(raw_inner.get("destination"), dict) else {}
+            event_source = event_wrapped.get("source") if isinstance(event_wrapped.get("source"), dict) else {}
+            event_destination = event_wrapped.get("destination") if isinstance(event_wrapped.get("destination"), dict) else {}
+
+            source_name = (
+                source
+                or raw_event.get("source_type")
+                or raw_event.get("connector")
+                or (raw_event.get("source") if isinstance(raw_event.get("source"), str) else None)
+                or (raw_event.get("source", {}).get("name") if isinstance(raw_event.get("source"), dict) else None)
+                or "generic"
+            )
+
             src_ip = (
                 raw_event.get("src_ip")
-                or raw_event.get("source", {}).get("ip")
+                or raw_event.get("source_ip")
+                or source_data.get("ip")
+                or event_source.get("ip")
+                or raw_source.get("ip")
                 or raw_event.get("agent", {}).get("ip")
+                or raw_event.get("data", {}).get("srcip")
+                or raw_event.get("data", {}).get("src_ip")
+                or raw_event.get("data", {}).get("source_ip")
+                or raw_event.get("attacker")
+                or raw_inner.get("src_ip")
+                or raw_inner.get("source", {}).get("ip")
+                or raw_inner.get("agent", {}).get("ip")
             )
             dest_ip = (
                 raw_event.get("dest_ip")
-                or raw_event.get("destination", {}).get("ip")
+                or raw_event.get("destination_ip")
+                or destination.get("ip")
+                or event_destination.get("ip")
+                or raw_destination.get("ip")
+                or raw_event.get("data", {}).get("dstip")
+                or raw_event.get("data", {}).get("dst_ip")
+                or raw_event.get("data", {}).get("dest_ip")
+                or raw_event.get("manager", {}).get("ip")
+                or raw_inner.get("dest_ip")
+                or raw_inner.get("destination", {}).get("ip")
             )
             severity = (
                 raw_event.get("alert", {}).get("severity")
                 or raw_event.get("rule", {}).get("level")
                 or raw_event.get("severity")
+                or event_wrapped.get("severity")
             )
             timestamp = (
                 raw_event.get("timestamp")
                 or raw_event.get("@timestamp")
+                or event_wrapped.get("timestamp")
                 or datetime.now(timezone.utc).isoformat()
             )
 
@@ -243,7 +443,7 @@ class EventStore:
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        event_hash, source, event_type,
+                        event_hash, source_name, event_type,
                         str(src_ip) if src_ip else None,
                         str(dest_ip) if dest_ip else None,
                         str(severity) if severity else None,
@@ -261,6 +461,7 @@ class EventStore:
 
     # ── Write: Alerts ──────────────────────────────────────────────────────────
 
+    @with_db_retry()
     def store_alert(self, alert: dict, source_type: str = "suricata") -> bool:
         """
         Persist a Threat Engine alert. Deduplicates by alert_id.
@@ -268,7 +469,8 @@ class EventStore:
         """
         try:
             alert_id = alert.get("alert_id") or f"alert-{id(alert)}"
-            mitre_data = json.dumps(alert.get("mitre_enrichment", []), default=str)
+            mitre_payload = alert.get("mitre_enrichment") or alert.get("mitre_mapping") or []
+            mitre_data = json.dumps(mitre_payload, default=str)
             suppressed = 1 if alert.get("_suppressed") else 0
 
             conn = self._connect()
@@ -325,12 +527,87 @@ class EventStore:
 
         # Scan attack story for additional IOCs
         story = alert.get("attack_story", "")
+
+        # Convert structured attack_story to searchable text
+        if isinstance(story, dict):
+            parts = []
+            for value in story.values():
+                if isinstance(value, list):
+                    parts.extend(map(str, value))
+                elif isinstance(value, dict):
+                    parts.extend(map(str, value.values()))
+                elif value is not None:
+                    parts.append(str(value))
+            story = " ".join(parts)
+        elif isinstance(story, list):
+            story = " ".join(map(str, story))
+        else:
+            story = str(story)
+
+        value_fields = [
+            alert.get("source_ip"),
+            alert.get("affected_host"),
+            alert.get("hostname"),
+            alert.get("user"),
+            alert.get("username"),
+            alert.get("process_name"),
+        ]
+        process = alert.get("process") if isinstance(alert.get("process"), dict) else {}
+        file_obj = alert.get("file") if isinstance(alert.get("file"), dict) else {}
+        registry = alert.get("registry") if isinstance(alert.get("registry"), dict) else {}
+        raw_parts = [alert.get("attack_story"), alert.get("recommendations"), json.dumps(alert.get("raw_event", {}), default=str)]
+
+        if process.get("hash_md5"):
+            iocs_to_store.append(("file_hash", process.get("hash_md5"), src_ip, alert_id, "process_hash"))
+        if process.get("hash_sha256"):
+            iocs_to_store.append(("file_hash", process.get("hash_sha256"), src_ip, alert_id, "process_hash"))
+        if file_obj.get("hash_md5"):
+            iocs_to_store.append(("file_hash", file_obj.get("hash_md5"), src_ip, alert_id, "file_hash"))
+        if file_obj.get("hash_sha256"):
+            iocs_to_store.append(("file_hash", file_obj.get("hash_sha256"), src_ip, alert_id, "file_hash"))
+        if file_obj.get("path"):
+            iocs_to_store.append(("file_path", file_obj.get("path"), src_ip, alert_id, "file_path"))
+        if registry.get("key"):
+            iocs_to_store.append(("registry", registry.get("key"), src_ip, alert_id, "registry"))
+        if registry.get("value_data"):
+            iocs_to_store.append(("registry", registry.get("value_data"), src_ip, alert_id, "registry_value"))
+
+        for value in value_fields:
+            if value and isinstance(value, str) and value not in ("unknown", "", "N/A", "null", "none"):
+                if value.lower().startswith("http://") or value.lower().startswith("https://"):
+                    iocs_to_store.append(("url", value, src_ip, alert_id, "field"))
+                elif "@" in value and re.match(r"^[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}$", value):
+                    iocs_to_store.append(("email", value, src_ip, alert_id, "field"))
+                elif re.match(r"^[A-Fa-f0-9]{32}$", value) or re.match(r"^[A-Fa-f0-9]{40}$", value) or re.match(r"^[A-Fa-f0-9]{64}$", value):
+                    iocs_to_store.append(("file_hash", value, src_ip, alert_id, "field"))
+                elif re.match(r"^\d{1,3}(?:\.\d{1,3}){3}$", value):
+                    if not self._is_private_ip(value):
+                        iocs_to_store.append(("ip", value, src_ip, alert_id, "field"))
+                elif "." in value:
+                    iocs_to_store.append(("domain", value, src_ip, alert_id, "field"))
+
         if story:
-            # Extract IPs from narrative text
-            ip_pattern = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b')
-            for ip in ip_pattern.findall(story):
-                if not self._is_private_ip(ip):
-                    iocs_to_store.append(("ip", ip, src_ip, alert_id, "narrative"))
+            url_pattern = re.compile(r"https?://[^\s\"'<>]+", re.IGNORECASE)
+            email_pattern = re.compile(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}")
+            hash_pattern = re.compile(r"\b([A-Fa-f0-9]{32}|[A-Fa-f0-9]{40}|[A-Fa-f0-9]{64})\b")
+            domain_pattern = re.compile(r"\b(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}\b")
+            file_path_pattern = re.compile(r"(?:[A-Za-z]:\\[\w\\/\.\-]+|/[^\s\"'<>]+)")
+            registry_pattern = re.compile(r"(?:HKEY_LOCAL_MACHINE|HKLM|HKEY_CURRENT_USER|HKCU)[\\/][\w\\/\.\-]+", re.IGNORECASE)
+
+            for url in url_pattern.findall(story):
+                iocs_to_store.append(("url", url, src_ip, alert_id, "narrative"))
+            for email in email_pattern.findall(story):
+                iocs_to_store.append(("email", email, src_ip, alert_id, "narrative"))
+            for h in hash_pattern.findall(story):
+                if len(h) in (32, 40, 64):
+                    iocs_to_store.append(("file_hash", h, src_ip, alert_id, "narrative"))
+            for dom in domain_pattern.findall(story):
+                if dom and not dom.isdigit() and "." in dom:
+                    iocs_to_store.append(("domain", dom, src_ip, alert_id, "narrative"))
+            for path in file_path_pattern.findall(story):
+                iocs_to_store.append(("file_path", path, src_ip, alert_id, "narrative"))
+            for reg in registry_pattern.findall(story):
+                iocs_to_store.append(("registry", reg, src_ip, alert_id, "narrative"))
 
         if not iocs_to_store:
             return
@@ -392,7 +669,7 @@ class EventStore:
                 rows = conn.execute(
                     f"""
                     SELECT id, source, event_type, src_ip, dest_ip,
-                           severity, timestamp, ingested_at, payload
+                           severity, timestamp, created_at, payload
                     FROM raw_events
                     {where}
                     ORDER BY id DESC
@@ -792,20 +1069,33 @@ class EventStore:
 
     # ── Investigation Writes & Reads ───────────────────────────────────────────
 
-    def store_investigation(self, incident_id: str, summary: str, evidence: str, analyst_report: str = "", source_ip: str = "unknown", severity: str = "medium", assigned_analyst: str = "unassigned"):
+    @with_db_retry()
+    def store_investigation(self, incident_id: str, summary: str, evidence: str, analyst_report: str = "", source_ip: str = "unknown", severity: str = "medium", assigned_analyst: str = "unassigned") -> bool:
         try:
             conn = self._connect()
-            conn.execute(
-                """
-                INSERT INTO investigation (incident_id, summary, evidence, analyst_report, source_ip, severity, assigned_analyst)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                (incident_id, summary, evidence, analyst_report, source_ip, severity, assigned_analyst)
-            )
-            conn.commit()
-            conn.close()
+            try:
+                conn.execute(
+                    """
+                    INSERT INTO investigation (incident_id, summary, evidence, analyst_report, source_ip, severity, assigned_analyst)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(incident_id) DO UPDATE SET
+                        summary = excluded.summary,
+                        evidence = excluded.evidence,
+                        analyst_report = excluded.analyst_report,
+                        source_ip = excluded.source_ip,
+                        severity = excluded.severity,
+                        assigned_analyst = excluded.assigned_analyst,
+                        updated_at = datetime('now','utc')
+                    """,
+                    (incident_id, summary, evidence, analyst_report, source_ip, severity, assigned_analyst)
+                )
+                conn.commit()
+                return True
+            finally:
+                conn.close()
         except Exception as e:
             logger.error("[EventStore] store_investigation failed: %s", e)
+            return False
 
     def get_investigations(self, limit: int = 100) -> List[dict]:
         try:
@@ -846,18 +1136,22 @@ class EventStore:
 
     # ── Asset Writes & Reads ───────────────────────────────────────────────────
 
-    def store_asset(self, ip_address: str, hostname: str = None):
-        if self._is_private_ip(ip_address) or ip_address in ("127.0.0.1", "0.0.0.0", "unknown", ""):
+    def store_asset(self, ip_address: str, hostname: str = None, criticality: str = "medium", owner: str = None, tags: str = ""):
+        if ip_address in ("0.0.0.0", "unknown", ""):
             return
         try:
             conn = self._connect()
             conn.execute(
                 """
-                INSERT INTO assets (ip_address, hostname) VALUES (?, ?)
+                INSERT INTO assets (ip_address, hostname, criticality, owner, tags) VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(ip_address) DO UPDATE SET
+                    hostname = COALESCE(excluded.hostname, hostname),
+                    criticality = COALESCE(excluded.criticality, criticality),
+                    owner = COALESCE(excluded.owner, owner),
+                    tags = COALESCE(excluded.tags, tags),
                     last_seen = datetime('now','utc')
                 """,
-                (ip_address, hostname)
+                (ip_address, hostname, criticality, owner, tags)
             )
             conn.commit()
             conn.close()
@@ -950,20 +1244,354 @@ class EventStore:
             conn = self._connect()
             try:
                 rows = conn.execute(
-                    "SELECT * FROM alerts WHERE id > ? ORDER BY id ASC LIMIT ?",
+                    "SELECT * FROM alerts WHERE id > ? AND suppressed = 0 ORDER BY id ASC LIMIT ?",
                     (since_id, limit)
                 ).fetchall()
                 res = []
                 for r in rows:
                     d = dict(r)
-                    if d.get("payload"):
-                        try:
-                            d["payload"] = json.loads(d["payload"])
-                        except Exception: pass
+                    try:
+                        d["payload"] = json.loads(d["payload"])
+                        d["mitre_data"] = json.loads(d["mitre_data"] or "[]")
+                    except Exception:
+                        pass
                     res.append(d)
                 return res
             finally:
                 conn.close()
         except Exception as e:
             logger.error("[EventStore] get_alerts_since failed: %s", e)
+            return []
+
+    # ── Write: Invalid Events ──────────────────────────────────────────────────
+    def store_invalid_event(self, errors: List[str], connector: str, raw_payload: dict, reason: str = "") -> bool:
+        try:
+            if isinstance(connector, dict):
+                connector = connector.get("name") or connector.get("type") or "generic"
+            connector = str(connector) if connector else "unknown"
+            conn = self._connect()
+            conn.execute(
+                """
+                INSERT INTO invalid_events (validation_error, missing_fields, connector, timestamp, payload, reason)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    ", ".join(errors),
+                    ", ".join(errors),
+                    connector,
+                    raw_payload.get("timestamp") or raw_payload.get("ts") or datetime.now(timezone.utc).isoformat(),
+                    json.dumps(raw_payload, default=str),
+                    reason
+                )
+            )
+            conn.commit()
+            conn.close()
+            return True
+        except Exception as e:
+            logger.error("[EventStore] store_invalid_event failed: %s", e)
+            return False
+
+    # ── Write: Normalized Events ───────────────────────────────────────────────
+    def store_normalized_event(self, event_id: str, timestamp: str, event_type: str, severity: str, src_ip: str, dest_ip: str, payload: dict) -> bool:
+        try:
+            conn = self._connect()
+            conn.execute(
+                """
+                INSERT INTO normalized_events (event_id, timestamp, event_type, severity, src_ip, dest_ip, payload)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(event_id) DO NOTHING
+                """,
+                (event_id, timestamp, event_type, severity, src_ip, dest_ip, json.dumps(payload, default=str))
+            )
+            conn.commit()
+            conn.close()
+            return True
+        except Exception as e:
+            logger.error("[EventStore] store_normalized_event failed: %s", e)
+            return False
+
+    # ── Write: Threat Detections (Rule Evaluation Log) ─────────────────────────
+    def store_threat_detection(self, rule_id: str, rule_name: str, triggered: bool, matched_fields: List[str], matched_conditions: List[str], execution_time_ms: float, reason: str, event_id: str) -> bool:
+        try:
+            conn = self._connect()
+            conn.execute(
+                """
+                INSERT INTO threat_detections (rule_id, rule_name, triggered, matched_fields, matched_conditions, execution_time_ms, reason, event_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    rule_id,
+                    rule_name,
+                    1 if triggered else 0,
+                    json.dumps(matched_fields, default=str),
+                    json.dumps(matched_conditions, default=str),
+                    execution_time_ms,
+                    reason,
+                    event_id
+                )
+            )
+            conn.commit()
+            conn.close()
+            return True
+        except Exception as e:
+            logger.error("[EventStore] store_threat_detection failed: %s", e)
+            return False
+
+    # ── Write: Correlation Chains ──────────────────────────────────────────────
+    def store_correlation_chain(self, chain_id: str, source_ip: str, risk_score: float, alert_count: int, stage: str, payload: dict) -> bool:
+        try:
+            conn = self._connect()
+            conn.execute(
+                """
+                INSERT INTO correlation_chains (chain_id, source_ip, risk_score, alert_count, stage, payload)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(chain_id) DO UPDATE SET
+                    risk_score = excluded.risk_score,
+                    alert_count = excluded.alert_count,
+                    stage = excluded.stage,
+                    payload = excluded.payload
+                """,
+                (chain_id, source_ip, risk_score, alert_count, stage, json.dumps(payload, default=str))
+            )
+            conn.commit()
+            conn.close()
+            return True
+        except Exception as e:
+            logger.error("[EventStore] store_correlation_chain failed: %s", e)
+            return False
+
+    # ── Write: Collector Health heartbeat ─────────────────────────────────────
+    def update_collector_health(self, connector: str, status: str, events_per_sec: float, dropped_count: int, queue_delay: float) -> bool:
+        try:
+            if isinstance(connector, dict):
+                connector = connector.get("name") or connector.get("type") or "generic"
+            connector = str(connector) if connector else "unknown"
+            conn = self._connect()
+            conn.execute(
+                """
+                INSERT INTO collector_health (connector, status, last_event_time, events_per_sec, dropped_count, queue_delay, last_heartbeat)
+                VALUES (?, ?, datetime('now','utc'), ?, ?, ?, datetime('now','utc'))
+                ON CONFLICT(connector) DO UPDATE SET
+                    status = excluded.status,
+                    last_event_time = excluded.last_event_time,
+                    events_per_sec = excluded.events_per_sec,
+                    dropped_count = excluded.dropped_count,
+                    queue_delay = excluded.queue_delay,
+                    last_heartbeat = excluded.last_heartbeat
+                """,
+                (connector, status, events_per_sec, dropped_count, queue_delay)
+            )
+            conn.commit()
+            conn.close()
+            return True
+        except Exception as e:
+            logger.error("[EventStore] update_collector_health failed: %s", e)
+            return False
+
+    # ── Write: Audit Logs ──────────────────────────────────────────────────────
+    def store_audit_log(self, module: str, event: str, status: str, message: str, execution_time_ms: float = 0.0) -> bool:
+        try:
+            conn = self._connect()
+            conn.execute(
+                """
+                INSERT INTO audit_logs (module, event, status, message, execution_time_ms)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (module, event, status, message, execution_time_ms)
+            )
+            conn.commit()
+            conn.close()
+            return True
+        except Exception as e:
+            logger.error("[EventStore] store_audit_log failed: %s", e)
+            return False
+
+    # ── Read: Search & Observability queries ──────────────────────────────────
+    def get_lifecycle_trace(self, event_id: str) -> dict:
+        """
+        Retrieves all processing stages for a single Event ID.
+        """
+        trace = {
+            "event_id": event_id,
+            "raw_event": None,
+            "validation": {"status": "unknown", "errors": []},
+            "normalization": {"status": "unknown", "payload": None},
+            "threat_intel": None,
+            "rule_matching": [],
+            "correlation": None,
+            "risk_score": None,
+            "investigation": None,
+            "alert": None,
+            "audit_logs": []
+        }
+        try:
+            conn = self._connect()
+            # 1. Raw event lookup
+            raw = conn.execute("SELECT * FROM raw_events WHERE event_hash = ? OR payload LIKE ?", (event_id, f'%{event_id}%')).fetchone()
+            if raw:
+                trace["raw_event"] = dict(raw)
+                try: trace["raw_event"]["payload"] = json.loads(raw["payload"])
+                except: pass
+                trace["validation"] = {"status": "success", "errors": []}
+
+            # 1b. Check if it was invalid
+            invalid = conn.execute("SELECT * FROM invalid_events WHERE payload LIKE ?", (f'%{event_id}%',)).fetchone()
+            if invalid:
+                trace["raw_event"] = dict(invalid)
+                try: trace["raw_event"]["payload"] = json.loads(invalid["payload"])
+                except: pass
+                trace["validation"] = {"status": "failed", "errors": [invalid["validation_error"]]}
+
+            # 2. Normalized lookup
+            norm = conn.execute("SELECT * FROM normalized_events WHERE event_id = ?", (event_id,)).fetchone()
+            if norm:
+                trace["normalization"] = {"status": "success", "payload": dict(norm)}
+                try: trace["normalization"]["payload"]["payload"] = json.loads(norm["payload"])
+                except: pass
+
+            # 3. Rule matching
+            rules = conn.execute("SELECT * FROM threat_detections WHERE event_id = ?", (event_id,)).fetchall()
+            trace["rule_matching"] = [dict(r) for r in rules]
+
+            # 4. Alert lookup
+            alert = conn.execute("SELECT * FROM alerts WHERE alert_id = ? OR payload LIKE ?", (event_id, f'%{event_id}%')).fetchone()
+            if alert:
+                trace["alert"] = dict(alert)
+                try: trace["alert"]["payload"] = json.loads(alert["payload"])
+                except: pass
+                trace["risk_score"] = alert["risk_score"]
+
+            # 5. Audit logs for this event
+            audits = conn.execute("SELECT * FROM audit_logs WHERE message LIKE ? ORDER BY id ASC", (f'%{event_id}%',)).fetchall()
+            trace["audit_logs"] = [dict(a) for a in audits]
+
+            conn.close()
+        except Exception as e:
+            logger.error("[EventStore] get_lifecycle_trace failed: %s", e)
+        return trace
+
+    def search_events(self, query_params: dict) -> List[dict]:
+        """
+        Unified search across normalized_events and alerts.
+        """
+        results = []
+        try:
+            conn = self._connect()
+            sql = "SELECT * FROM normalized_events WHERE 1=1"
+            args = []
+            
+            if query_params.get("event_id"):
+                sql += " AND event_id = ?"
+                args.append(query_params["event_id"])
+            if query_params.get("src_ip"):
+                sql += " AND src_ip = ?"
+                args.append(query_params["src_ip"])
+            if query_params.get("dest_ip"):
+                sql += " AND dest_ip = ?"
+                args.append(query_params["dest_ip"])
+            if query_params.get("event_type"):
+                sql += " AND event_type = ?"
+                args.append(query_params["event_type"])
+            if query_params.get("severity"):
+                sql += " AND severity = ?"
+                args.append(query_params["severity"])
+
+            sql += " ORDER BY id DESC LIMIT ?"
+            args.append(query_params.get("limit", 100))
+
+            rows = conn.execute(sql, tuple(args)).fetchall()
+            for r in rows:
+                d = dict(r)
+                try: d["payload"] = json.loads(d["payload"])
+                except: pass
+                results.append(d)
+
+            conn.close()
+        except Exception as e:
+            logger.error("[EventStore] search_events failed: %s", e)
+        return results
+
+    def get_collector_health(self) -> List[dict]:
+        try:
+            conn = self._connect()
+            rows = conn.execute("SELECT * FROM collector_health ORDER BY connector ASC").fetchall()
+            conn.close()
+            return [dict(r) for r in rows]
+        except Exception as e:
+            logger.error("[EventStore] get_collector_health failed: %s", e)
+            return []
+
+    def get_audit_logs(self, limit: int = 100) -> List[dict]:
+        try:
+            conn = self._connect()
+            rows = conn.execute("SELECT * FROM audit_logs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+            conn.close()
+            return [dict(r) for r in rows]
+        except Exception as e:
+            logger.error("[EventStore] get_audit_logs failed: %s", e)
+            return []
+
+    def get_invalid_events(self, limit: int = 100) -> List[dict]:
+        try:
+            conn = self._connect()
+            rows = conn.execute("SELECT * FROM invalid_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+            res = []
+            for r in rows:
+                d = dict(r)
+                try: d["payload"] = json.loads(d["payload"])
+                except: pass
+                res.append(d)
+            conn.close()
+            return res
+        except Exception as e:
+            logger.error("[EventStore] get_invalid_events failed: %s", e)
+            return []
+
+    def store_dlq_event(self, event_id: str, connector: str, error_details: str, raw_payload: dict) -> bool:
+        try:
+            conn = self._connect()
+            conn.execute(
+                """
+                INSERT INTO dlq_events (event_id, connector, error_details, raw_payload)
+                VALUES (?, ?, ?, ?)
+                """,
+                (event_id, connector, error_details, json.dumps(raw_payload, default=str))
+            )
+            conn.commit()
+            conn.close()
+            return True
+        except Exception as e:
+            logger.error("[EventStore] store_dlq_event failed: %s", e)
+            return False
+
+    def get_dlq_events(self, limit: int = 100) -> List[dict]:
+        try:
+            conn = self._connect()
+            rows = conn.execute("SELECT * FROM dlq_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+            res = []
+            for r in rows:
+                d = dict(r)
+                try: d["raw_payload"] = json.loads(d["raw_payload"])
+                except: pass
+                res.append(d)
+            conn.close()
+            return res
+        except Exception as e:
+            logger.error("[EventStore] get_dlq_events failed: %s", e)
+            return []
+
+    def get_active_correlation_chains(self) -> List[dict]:
+        try:
+            conn = self._connect()
+            rows = conn.execute("SELECT * FROM correlation_chains ORDER BY id DESC").fetchall()
+            res = []
+            for r in rows:
+                d = dict(r)
+                try: d["payload"] = json.loads(d["payload"])
+                except: pass
+                res.append(d)
+            conn.close()
+            return res
+        except Exception as e:
+            logger.error("[EventStore] get_active_correlation_chains failed: %s", e)
             return []

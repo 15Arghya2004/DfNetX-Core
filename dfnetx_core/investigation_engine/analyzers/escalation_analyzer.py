@@ -13,6 +13,9 @@ class EscalationAnalyzer:
         Returns:
             dict: Escalation and compromise analysis
         """
+        if isinstance(prediction_findings, list):
+            prediction_findings = prediction_findings[0] if prediction_findings else {}
+
         if not prediction_findings:
             return {
                 "next_attack": "Unknown",

@@ -6,6 +6,18 @@ class RuleStudioCollector:
     def __init__(self, db_path=None):
         pass
 
+    def collect(self, target: str) -> dict:
+        """
+        Unified collector interface contract. Resolves rule metadata by ID or query string.
+        """
+        if not target:
+            return {}
+        rule = self.get_rule_by_id(str(target))
+        if rule:
+            return rule
+        matches = self.search_rules(str(target))
+        return matches[0] if matches else {}
+
     def search_rules(self, query: str) -> list:
         query = query.lower()
         results = []

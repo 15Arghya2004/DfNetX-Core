@@ -1,0 +1,57 @@
+[
+  {
+    "attack_id": "SKB-C2-001",
+    "attack_name": "Application Layer Protocol C2",
+    "mitre_technique": "T1071",
+    "mitre_tactic": "Command & Control",
+    "description": "Adversary uses standard application layer protocols (HTTP/HTTPS, DNS, SMTP) to communicate with compromised hosts, blending malicious traffic with legitimate traffic to evade network detection.",
+    "severity": "high",
+    "indicators": [
+      "Beaconing pattern — repeated outbound connections to single IP at regular intervals",
+      "HTTP/S traffic to newly registered or low-reputation domains",
+      "DNS queries with unusually long subdomains (DNS tunneling)",
+      "Consistent User-Agent string mismatch with actual browser on host",
+      "Encrypted traffic to non-standard ports",
+      "High jitter C2 beaconing with randomized sleep intervals"
+    ],
+    "detection_logic": "Detect beaconing via network flow analysis for periodic connections to single external IP. Alert on DNS queries with subdomains exceeding 50 characters. Monitor HTTP/S traffic with mismatched User-Agent strings. Detect C2 frameworks (Cobalt Strike, Metasploit) via JA3 TLS fingerprinting. Alert on outbound traffic to newly registered domains (<30 days old).",
+    "recommended_actions": [
+      "Block identified C2 domain or IP at perimeter firewall and DNS",
+      "Terminate the process maintaining the C2 connection",
+      "Review all commands received from the C2 server",
+      "Scan for implants on all hosts that communicated with the C2",
+      "Update threat intelligence blocklists with C2 IOCs"
+    ],
+    "response_playbook": {
+      "name": "C2 Communication Response Playbook",
+      "steps": [
+        "1. Identify all hosts beaconing to the C2 infrastructure",
+        "2. Block C2 IP and domain at firewall and DNS resolver",
+        "3. Preserve network captures of C2 communication for analysis",
+        "4. Terminate the C2 implant process on all affected hosts",
+        "5. Remove persistence mechanism maintaining the C2 connection",
+        "6. Analyze C2 protocol for commands executed on the host",
+        "7. Assess impact of commands received from C2",
+        "8. Scan all hosts for additional C2 channels",
+        "9. Report C2 infrastructure IOCs to threat intelligence team",
+        "10. Update network detection rules with new C2 signatures"
+      ]
+    },
+    "related_techniques": ["T1071.001", "T1071.004", "T1572", "T1090"],
+    "next_likely_techniques": ["T1074", "T1041", "T1486"],
+    "next_likely_stages": ["Collection", "Exfiltration", "Impact"],
+    "references": [
+      "https://attack.mitre.org/techniques/T1071/",
+      "https://unit42.paloaltonetworks.com/cobalt-strike-c2-detection/"
+    ],
+    "category": "Command and Control",
+    "tags": ["c2", "beaconing", "dns-tunneling", "cobaltstrike", "http", "https"],
+    "future_extension_metadata": {
+      "sigma_rule_ids": [],
+      "yara_rule_ids": [],
+      "cve_ids": [],
+      "threat_actor_associations": ["APT29", "APT41", "FIN7"],
+      "malware_family_associations": ["Cobalt Strike", "Metasploit", "Empire"]
+    }
+  }
+]

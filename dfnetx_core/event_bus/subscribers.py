@@ -17,55 +17,11 @@ def init_subscribers(engines):
 
     # ── 1. Raw Events Ingested ──────────────────────────────────────
     def handle_raw_event(msg):
-
-        # Threat Engine performs normalization internally.
-        if engines.threat:
-            alerts = engines.threat.process_scef_event(msg)
-
-            pub = EventPublisher()
-
-            for alert in alerts:
-
-                if "rule" in msg and isinstance(msg.get("rule"), dict):
-                    source_type = "wazuh"
-                elif "event_type" in msg and "src_ip" in msg:
-                    source_type = "suricata"
-                else:
-                    source_type = "generic"
-
-                if engines.event_store:
-                    engines.event_store.store_alert(
-                        alert,
-                        source_type=source_type
-                    )
-
-                if not alert.get("_suppressed"):
-                    pub.publish(
-                        "alerts.generated",
-                        {
-                            "alert": alert,
-                            "source_type": source_type
-                        }
-                    )
-
-        # 1b. Automatic asset discovery & Timeline
-        if engines.event_store:
-            src_ip = (
-                msg.get("src_ip")
-                or msg.get("source", {}).get("ip")
-                or msg.get("agent", {}).get("ip")
-            )
-
-            if src_ip:
-                engines.event_store.store_asset(src_ip)
-
-            engines.event_store.store_timeline_event(
-                event_type="raw_event",
-                ref_id=msg.get("event_hash", "unknown"),
-                description=f"Ingested event from {msg.get('source', 'unknown')}",
-                source_ip=src_ip,
-                severity=msg.get("severity", "informational")
-            )
+        from dfnetx_core.event_bus.queue import get_event_queue
+        try:
+            get_event_queue().push(msg)
+        except Exception as e:
+            logger.error("[Subscribers] Failed to push raw event to queue: %s", e)
 
     sub_raw.subscribe("events.ingested", handle_raw_event)
 
@@ -114,6 +70,9 @@ def init_subscribers(engines):
             incident = ml_engine.process_incident(incident)
         except Exception as e:
             logger.error(f"[ML Engine] Failed to process incident: {e}")
+
+        if engines.prediction:
+            engines.prediction.analyze_incident(incident)
 
         if engines.event_store:
             engines.event_store.store_incident(incident)

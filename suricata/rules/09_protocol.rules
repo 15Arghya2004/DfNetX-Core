@@ -1,0 +1,29 @@
+# 09_protocol.rules - Protocol Abuse and Anomalies Detection Rules
+# Detections for SMB, LDAP, Kerberos, FTP, Telnet, RDP, WinRM, MQTT, SSH, HTTP
+
+alert tcp any any -> any [445,139] (msg:"PROTOCOL SMB Administrative Share Connection (IPC$)"; flow:established,to_server; content:"IPC$"; classtype:successful-admin; priority:1; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity high, confidence high, deployment gateway, attack_target windows, mitre_tactic Lateral_Movement, mitre_technique T1021; sid:2108000; rev:1;)
+
+alert tcp any any -> any 389 (msg:"PROTOCOL LDAP Cleartext Bind Attempt"; flow:established,to_server; content:"0"; classtype:policy-violation; priority:2; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity medium, confidence high, deployment gateway, attack_target multi, mitre_tactic Credential_Access, mitre_technique T1040; sid:2108001; rev:1;)
+
+alert tcp any any -> any 88 (msg:"PROTOCOL Kerberos AS-REQ pre-authentication disabled"; flow:established,to_server; content:"krb5"; classtype:attempted-user; priority:2; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity medium, confidence high, deployment gateway, attack_target windows, mitre_tactic Credential_Access, mitre_technique T1558; sid:2108002; rev:1;)
+
+alert tcp any any -> any 21 (msg:"PROTOCOL FTP Command Shell Upload Attempt (.sh)"; flow:established,to_server; content:"STOR "; content:".sh"; classtype:web-application-attack; priority:1; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity high, confidence high, deployment gateway, attack_target linux, mitre_tactic Lateral_Movement, mitre_technique T1105; sid:2108003; rev:1;)
+
+alert tcp any any -> any 23 (msg:"PROTOCOL Telnet Cleartext Session Established"; flow:established; content:"Login:"; nocase; classtype:policy-violation; priority:3; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity low, confidence high, deployment gateway, attack_target multi, mitre_tactic Credential_Access, mitre_technique T1040; sid:2108004; rev:1;)
+
+alert tcp any any -> any !3389 (msg:"PROTOCOL RDP Session on Non-Standard Port"; flow:established; content:"Cookie: mstshash="; classtype:policy-violation; priority:2; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity medium, confidence high, deployment gateway, attack_target windows, mitre_tactic Lateral_Movement, mitre_technique T1021; sid:2108005; rev:1;)
+
+alert tcp any any -> any 5985 (msg:"PROTOCOL WinRM Over Unencrypted HTTP Connection"; flow:established,to_server; content:"POST /wsman"; classtype:policy-violation; priority:2; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity medium, confidence high, deployment gateway, attack_target windows, mitre_tactic Execution, mitre_technique T1021; sid:2108006; rev:1;)
+
+alert tcp any any -> any 1883 (msg:"PROTOCOL MQTT Publish Packet Detected"; flow:established,to_server; content:"|30|"; classtype:bad-unknown; priority:3; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity low, confidence medium, deployment gateway, attack_target multi, mitre_tactic Command_and_Control, mitre_technique T1071; sid:2108007; rev:1;)
+
+alert tcp any any -> any 22 (msg:"PROTOCOL SSH Abuse Indicators (Rapid Sessions)"; flow:established,to_server; threshold:type threshold, track by_src, count 25, seconds 30; classtype:attempted-recon; priority:2; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity medium, confidence high, deployment gateway, attack_target multi, mitre_tactic Credential_Access, mitre_technique T1110; sid:2108008; rev:1;)
+
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"PROTOCOL HTTP Anomalous Request (Missing Host)"; flow:established,to_server; http.header_names; content:!"host"; nocase; classtype:bad-unknown; priority:3; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity low, confidence medium, deployment gateway, attack_target multi, mitre_tactic Command_and_Control, mitre_technique T1071; sid:2108009; rev:1;)
+
+
+alert tcp any any -> any [445,139] (msg:"PROTOCOL SMB Administrative Share Connection (C$)"; flow:established,to_server; content:"C$"; classtype:successful-admin; priority:1; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity high, confidence high, deployment gateway, attack_target windows, mitre_tactic Lateral_Movement, mitre_technique T1021; sid:2108010; rev:1;)
+
+alert tcp any any -> any [445,139] (msg:"PROTOCOL SMB Administrative Share Connection (ADMIN$)"; flow:established,to_server; content:"ADMIN$"; classtype:successful-admin; priority:1; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity high, confidence high, deployment gateway, attack_target windows, mitre_tactic Lateral_Movement, mitre_technique T1021; sid:2108011; rev:1;)
+
+alert tcp any any -> any 21 (msg:"PROTOCOL FTP Command Shell Upload Attempt (.php)"; flow:established,to_server; content:"STOR "; content:".php"; classtype:web-application-attack; priority:1; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity high, confidence high, deployment gateway, attack_target multi, mitre_tactic Lateral_Movement, mitre_technique T1105; sid:2108012; rev:1;)

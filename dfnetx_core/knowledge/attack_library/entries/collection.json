@@ -1,0 +1,54 @@
+[
+  {
+    "attack_id": "SKB-COLL-001",
+    "attack_name": "Data Staged for Exfiltration",
+    "mitre_technique": "T1074",
+    "mitre_tactic": "Collection",
+    "description": "Adversary collects and consolidates data of interest into a staging location before exfiltration. Files may be compressed, encrypted, or renamed to evade detection. Staging is the critical pre-exfiltration phase.",
+    "severity": "high",
+    "indicators": [
+      "Large archive file creation in temp or user directories",
+      "7zip, WinRAR, or tar usage on directories containing sensitive data",
+      "Bulk file copy to removable media or network share",
+      "File access patterns touching numerous sensitive file types (xlsx, pdf, docx) in sequence",
+      "Creation of hidden or password-protected archives in unusual paths"
+    ],
+    "detection_logic": "Alert on creation of large archive files (>100MB) in user-writable directories. Detect bulk file access patterns spanning more than 50 unique files within 5 minutes. Monitor compression tool execution against directories known to contain sensitive data. Detect file copy to removable media via USB write events.",
+    "recommended_actions": [
+      "Identify and preserve all staged data artifacts",
+      "Block outbound transfer of staged data via DLP controls",
+      "Isolate the host if active data staging is detected",
+      "Inventory all files accessed and potentially staged",
+      "Notify data protection officer if PII or sensitive data is involved"
+    ],
+    "response_playbook": {
+      "name": "Data Collection Response Playbook",
+      "steps": [
+        "1. Identify all staged files and archive their forensic state",
+        "2. Block network access from staging host via firewall",
+        "3. Enumerate all files accessed in the staging window",
+        "4. Classify staged data for sensitivity and regulatory impact",
+        "5. Enable DLP controls to block outbound transfer",
+        "6. Preserve staged archives as forensic evidence",
+        "7. Notify data protection officer and legal team",
+        "8. Investigate subsequent exfiltration channels (web, email, FTP)",
+        "9. Assess if any data was already exfiltrated before detection"
+      ]
+    },
+    "related_techniques": ["T1560", "T1119", "T1005", "T1039"],
+    "next_likely_techniques": ["T1041", "T1048", "T1071"],
+    "next_likely_stages": ["Exfiltration", "Command & Control"],
+    "references": [
+      "https://attack.mitre.org/techniques/T1074/"
+    ],
+    "category": "Data Collection",
+    "tags": ["collection", "staging", "archive", "compression", "exfiltration-prep"],
+    "future_extension_metadata": {
+      "sigma_rule_ids": [],
+      "yara_rule_ids": [],
+      "cve_ids": [],
+      "threat_actor_associations": [],
+      "malware_family_associations": []
+    }
+  }
+]

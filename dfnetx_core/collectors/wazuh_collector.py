@@ -37,7 +37,23 @@ WAZUH_ALERTS_PATH = os.getenv(
 )
 DFNETX_API_URL = os.getenv("DFNETX_API_URL", "http://dfnetx-core:8000")
 DFNETX_INGEST_URL = f"{DFNETX_API_URL}/api/v1/threat/events/ingest"
-DFNETX_API_KEY = os.getenv("DFNETX_API_KEY", "")
+
+# Load API key for authentication with DfNetX Core
+DFNETX_API_KEY_FILE = os.getenv("DFNETX_API_KEY_FILE")
+DFNETX_API_KEY = ""
+if DFNETX_API_KEY_FILE and os.path.exists(DFNETX_API_KEY_FILE):
+    try:
+        with open(DFNETX_API_KEY_FILE, "r") as f:
+            DFNETX_API_KEY = f.read().strip()
+    except Exception:
+        pass
+if not DFNETX_API_KEY:
+    DFNETX_API_KEY = os.getenv("DFNETX_API_KEY", "")
+
+_headers = {
+    "Content-Type": "application/json",
+    **({"X-API-Key": DFNETX_API_KEY} if DFNETX_API_KEY else {}),
+}
 
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
@@ -128,6 +144,8 @@ def _build_payload(raw: dict) -> dict:
 
     return {
         "event": {
+            "source_type": "wazuh",
+            "connector": "wazuh",
             # Standard DfNetX SCEF fields
             "source": {"ip": src_ip},
             "destination": {"ip": dest_ip},
@@ -196,7 +214,7 @@ def _wait_for_dfnetx():
     while True:
         attempt += 1
         try:
-            r = requests.get(health_url, timeout=5)
+            r = requests.get(health_url, headers=_headers, timeout=5)
             if r.status_code == 200:
                 logger.info("[INIT] DfNetX is ready.")
                 return

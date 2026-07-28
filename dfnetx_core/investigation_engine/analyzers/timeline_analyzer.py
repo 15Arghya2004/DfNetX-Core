@@ -24,16 +24,22 @@ class TimelineAnalyzer:
         # Build response action dictionary by alert_id for fast correlation
         action_map = {}
         if response_findings:
-            # Join executed, pending and recommended actions
-            all_actions = (
-                response_findings.get("executed", []) + 
-                response_findings.get("pending", []) + 
-                response_findings.get("recommended", [])
-            )
+            if isinstance(response_findings, dict):
+                all_actions = (
+                    response_findings.get("executed", []) + 
+                    response_findings.get("pending", []) + 
+                    response_findings.get("recommended", [])
+                )
+            elif isinstance(response_findings, list):
+                all_actions = response_findings
+            else:
+                all_actions = []
+
             for act in all_actions:
-                aid = act.get("alert_id")
-                if aid:
-                    action_map[aid] = act.get("action_type")
+                if isinstance(act, dict):
+                    aid = act.get("alert_id")
+                    if aid:
+                        action_map[aid] = act.get("action_type") or act.get("action")
 
         timeline = []
         for alert in sorted_threats:

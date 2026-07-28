@@ -116,6 +116,21 @@ class PredictionStore:
         finally:
             conn.close()
 
+    def _row_to_dict(self, row) -> dict:
+        d = dict(row)
+        try:
+            if d.get("forecast_json"):
+                f = json.loads(d["forecast_json"])
+                # Merge original JSON into the row dict, preferring DB fields for core data
+                for k, v in f.items():
+                    if k not in d or d[k] is None or d[k] == "":
+                        d[k] = v
+                    elif k == "technique":
+                        d[k] = v # Ensure technique is preserved
+        except Exception as e:
+            logger.error("[PredictionStore] JSON parse error: %s", e)
+        return d
+
     def get_all(self, limit: int = 100) -> list:
         """Returns the most recent `limit` prediction results."""
         conn = self._connect()
@@ -124,7 +139,7 @@ class PredictionStore:
                 "SELECT * FROM prediction_results ORDER BY id DESC LIMIT ?",
                 (limit,)
             ).fetchall()
-            return [dict(r) for r in rows]
+            return [self._row_to_dict(r) for r in rows]
         except Exception as e:
             logger.error("[PredictionStore] get_all failed: %s", e)
             return []
@@ -142,7 +157,7 @@ class PredictionStore:
                 )
                 ORDER BY id DESC
             """).fetchall()
-            return [dict(r) for r in rows]
+            return [self._row_to_dict(r) for r in rows]
         except Exception as e:
             logger.error("[PredictionStore] get_live failed: %s", e)
             return []

@@ -1,0 +1,42 @@
+{
+    "rule_id": "00000000-0000-4000-8000-000000000027",
+    "rule_name": "Suricata Network Anomaly Detection",
+    "description": "Detects Suricata Network Anomaly Detection",
+    "category": "Anomaly",
+    "severity": "medium",
+    "confidence": 85,
+    "base_risk_score": 50,
+    "version": "2",
+    "mitre_mapping": [
+        {
+            "tactic": "Defense Evasion",
+            "technique_id": "T1001"
+        }
+    ],
+    "conditions": {
+        "all": [
+            {
+                "field": "event_type",
+                "operator": "equals",
+                "value": "anomaly"
+            },
+            {
+                "field": "severity",
+                "operator": "in_list",
+                "value": [
+                    "medium",
+                    "high",
+                    "critical",
+                    "1",
+                    "2"
+                ]
+            }
+        ]
+    },
+    "recommended_actions": [
+        {
+            "step": 1,
+            "action": "Investigate immediately."
+        }
+    ]
+}

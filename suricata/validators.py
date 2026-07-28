@@ -90,7 +90,7 @@ def validate_suricata_yaml(filepath: str) -> dict:
 if __name__ == "__main__":
     import sys
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    rules_file = os.path.join(base_dir, "rules", "dfnetx.rules")
+    rules_dir = os.path.join(base_dir, "rules")
     yaml_file = os.path.join(base_dir, "suricata.yaml")
 
     print("--- Running Suricata Configurations Validation ---")
@@ -101,11 +101,19 @@ if __name__ == "__main__":
         print(f"  Error: {yaml_res.get('message')}")
         sys.exit(1)
 
-    rules_res = validate_rule_file(rules_file)
-    print(f"dfnetx.rules validation: {rules_res['status'].upper()}")
-    if rules_res['status'] != "valid":
-        for line, details in rules_res.get("errors", {}).items():
-            print(f"  Line {line}: {details['errors']}")
+    has_errors = False
+    for filename in sorted(os.listdir(rules_dir)):
+        if filename.endswith(".rules"):
+            filepath = os.path.join(rules_dir, filename)
+            rules_res = validate_rule_file(filepath)
+            print(f"{filename} validation: {rules_res['status'].upper()}")
+            if rules_res['status'] != "valid":
+                has_errors = True
+                for line, details in rules_res.get("errors", {}).items():
+                    print(f"  [{filename}] Line {line}: {details['errors']}")
+                    
+    if has_errors:
         sys.exit(1)
         
     print("All configurations are syntactically valid!")
+

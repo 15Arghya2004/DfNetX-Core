@@ -1,0 +1,55 @@
+[
+  {
+    "attack_id": "SKB-DE-001",
+    "attack_name": "Process Injection",
+    "mitre_technique": "T1055",
+    "mitre_tactic": "Defense Evasion",
+    "description": "Adversary injects malicious code into the address space of a legitimate running process to evade detection, hide execution, and potentially gain elevated privileges. Common injection techniques include DLL injection, process hollowing, and shellcode injection.",
+    "severity": "high",
+    "indicators": [
+      "VirtualAllocEx followed by WriteProcessMemory and CreateRemoteThread API sequence",
+      "Legitimate process (svchost, explorer, lsass) making unexpected outbound connections",
+      "Sysmon Event ID 8 (CreateRemoteThread) across process boundaries",
+      "PE header anomalies in process memory (no backing file on disk)",
+      "Memory regions with RWX permissions in non-executable processes"
+    ],
+    "detection_logic": "Monitor Sysmon Event ID 8 (CreateRemoteThread) for injection into sensitive processes. Alert on processes with RWX memory regions that have no corresponding disk file. Detect cross-process memory write followed by thread creation. Use EDR behavioral detection for process hollowing patterns.",
+    "recommended_actions": [
+      "Use EDR to terminate injected process and preserve memory dump",
+      "Identify the injection source process and terminate it",
+      "Extract injected shellcode for malware analysis",
+      "Review all network connections from the targeted legitimate process",
+      "Scan all memory regions across all processes for injected code"
+    ],
+    "response_playbook": {
+      "name": "Process Injection Response Playbook",
+      "steps": [
+        "1. Identify the injecting process (parent) and target process (victim)",
+        "2. Capture memory dump of both processes",
+        "3. Terminate the injection source process",
+        "4. Analyze injected shellcode or DLL for payload identification",
+        "5. Review network traffic from the victim process",
+        "6. Check for additional injection targets on the same host",
+        "7. Scan for persistence dropped by the injected code",
+        "8. Reboot the host if critical system process was injected",
+        "9. Report shellcode IOCs to threat intelligence team"
+      ]
+    },
+    "related_techniques": ["T1218", "T1574", "T1134", "T1055.001", "T1055.012"],
+    "next_likely_techniques": ["T1110", "T1021", "T1041"],
+    "next_likely_stages": ["Credential Access", "Lateral Movement", "Exfiltration"],
+    "references": [
+      "https://attack.mitre.org/techniques/T1055/",
+      "https://www.elastic.co/blog/ten-process-injection-techniques-technical-survey-common-and-trending-process"
+    ],
+    "category": "Defense Evasion",
+    "tags": ["injection", "process-hollowing", "dll-injection", "evasion", "memory"],
+    "future_extension_metadata": {
+      "sigma_rule_ids": [],
+      "yara_rule_ids": [],
+      "cve_ids": [],
+      "threat_actor_associations": ["APT29", "FIN7"],
+      "malware_family_associations": ["Cobalt Strike", "Meterpreter", "njRAT"]
+    }
+  }
+]

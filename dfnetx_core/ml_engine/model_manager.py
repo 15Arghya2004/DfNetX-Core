@@ -1,7 +1,7 @@
 """
 dfnetx_core/ml_engine/model_manager.py
 Active Model Manager holding active model reference in a thread-safe, lock-free manner.
-Supports updates, registries, and rollbacks.
+Supports updates, registries, rollbacks, and shadow deployment models.
 """
 import logging
 import threading
@@ -29,8 +29,14 @@ class ModelManager:
         self.active_state = None
         self.active_version = None
         self._active_lock = threading.Lock()
+        
+        self.shadow_state = None
+        self.shadow_version = None
+        self._shadow_lock = threading.Lock()
+        
         self._initialized = True
         self.load_active_model()
+        self.load_shadow_model_from_registry()
 
     def load_active_model(self) -> bool:
         """Loads the current active model version from the registry."""
@@ -51,6 +57,23 @@ class ModelManager:
             logger.error(f"[ModelManager] Failed to load active model: {e}")
             return False
 
+    def load_shadow_model_from_registry(self) -> bool:
+        """Looks for any model in 'shadow' deployment_state in the registry and loads it."""
+        try:
+            for m in self.registry.get_all():
+                if m.get("deployment_state") == "shadow":
+                    ver = m["version"]
+                    state = ModelLoader.load_model_state(ver)
+                    with self._shadow_lock:
+                        self.shadow_state = state
+                        self.shadow_version = ver
+                    logger.info(f"[ModelManager] Loaded shadow model version: {ver}")
+                    return True
+            return False
+        except Exception as e:
+            logger.error(f"[ModelManager] Failed to load shadow model: {e}")
+            return False
+
     def update_active_model(self, version: str, new_state) -> bool:
         """Atomically swaps the active model in memory and updates status in registry."""
         try:
@@ -64,6 +87,19 @@ class ModelManager:
             logger.error(f"[ModelManager] Failed to update active model to version {version}: {e}")
             return False
 
+    def update_shadow_model(self, version: str, new_state) -> bool:
+        """Atomically swaps the shadow model in memory and updates status in registry."""
+        try:
+            with self._shadow_lock:
+                self.shadow_state = new_state
+                self.shadow_version = version
+            self.registry.set_deployment_state(version, "shadow")
+            logger.info(f"[ModelManager] Atomically updated shadow model to version: {version}")
+            return True
+        except Exception as e:
+            logger.error(f"[ModelManager] Failed to update shadow model to version {version}: {e}")
+            return False
+
     def rollback_to_version(self, version: str) -> bool:
         """Rolls back the active model to a previously registered version."""
         try:
@@ -75,7 +111,7 @@ class ModelManager:
             with self._active_lock:
                 self.active_state = state
                 self.active_version = version
-            self.registry.set_active(version)
+            self.registry.set_active(version, promoted_by="rollback")
             logger.info(f"[ModelManager] Successfully rolled back to model version: {version}")
             return True
         except Exception as e:
@@ -88,3 +124,11 @@ class ModelManager:
 
     def get_active_version(self) -> str:
         return self.active_version
+
+    def get_shadow_model(self):
+        """Returns the shadow model state. Read-only access is thread-safe and lock-free."""
+        return self.shadow_state
+
+    def get_shadow_version(self) -> str:
+        return self.shadow_version
+

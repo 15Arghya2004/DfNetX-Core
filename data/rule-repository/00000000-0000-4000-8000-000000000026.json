@@ -1,0 +1,48 @@
+{
+    "rule_id": "00000000-0000-4000-8000-000000000026",
+    "rule_name": "Wazuh Rootcheck Anomaly",
+    "description": "Detects Wazuh Rootcheck Anomaly",
+    "category": "Rootcheck",
+    "severity": "high",
+    "confidence": 85,
+    "base_risk_score": 75,
+    "version": "2",
+    "mitre_mapping": [
+        {
+            "tactic": "Defense Evasion",
+            "technique_id": "T1070"
+        }
+    ],
+    "conditions": {
+        "all": [
+            {
+                "field": "event_type",
+                "operator": "equals",
+                "value": "wazuh_alert"
+            }
+        ],
+        "any": [
+            {
+                "field": "decoder",
+                "operator": "equals",
+                "value": "rootcheck"
+            },
+            {
+                "field": "rule.groups",
+                "operator": "contains",
+                "value": "rootcheck"
+            },
+            {
+                "field": "rule.groups",
+                "operator": "contains",
+                "value": "syscheck"
+            }
+        ]
+    },
+    "recommended_actions": [
+        {
+            "step": 1,
+            "action": "Investigate immediately."
+        }
+    ]
+}

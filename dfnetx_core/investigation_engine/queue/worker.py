@@ -33,15 +33,17 @@ class InvestigationWorker:
                     self.q.task_done()
                     break
                 
-                source_ip = task.get("source_ip")
-                incident_id = task.get("incident_id")
-                policy = task.get("policy", "MEDIUM").upper()
-                
-                logger.info(f"[Worker] Ingested job: IP={source_ip}, ID={incident_id}, Policy={policy}")
-                
-                # Execute report generation based on the Severity Threshold Policy
-                self.engine.execute_policy_generation(source_ip, incident_id, policy)
-                self.q.task_done()
+                try:
+                    source_ip = task.get("source_ip")
+                    incident_id = task.get("incident_id")
+                    policy = task.get("policy", "MEDIUM").upper()
+                    
+                    logger.info(f"[Worker] Ingested job: IP={source_ip}, ID={incident_id}, Policy={policy}")
+                    
+                    # Execute report generation based on the Severity Threshold Policy
+                    self.engine.execute_policy_generation(source_ip, incident_id, policy)
+                finally:
+                    self.q.task_done()
             except Exception as e:
                 logger.error(f"[Worker] Error executing report generation job: {e}", exc_info=True)
                 time.sleep(0.5)

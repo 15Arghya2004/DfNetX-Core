@@ -1,0 +1,102 @@
+[
+  {
+    "attack_id": "SKB-RECON-001",
+    "attack_name": "Network Port Scanning",
+    "mitre_technique": "T1046",
+    "mitre_tactic": "Reconnaissance",
+    "description": "Adversary scans the target network to enumerate open ports and identify running services. This is typically the first observable activity in an attack chain and provides the attacker with a map of accessible hosts and services.",
+    "severity": "medium",
+    "indicators": [
+      "Sequential connection attempts to multiple ports on a single host",
+      "SYN packets without corresponding ACK from source",
+      "High volume of ICMP echo requests from a single source IP",
+      "Suricata ET SCAN category alerts",
+      "Short TTL packets in sequence across a /24 subnet"
+    ],
+    "detection_logic": "Alert on any source IP generating more than 50 connection attempts to unique destination ports within a 60-second window. Correlate with Suricata ET SCAN ruleset. Flag SYN-only flows without completed handshake exceeding threshold.",
+    "recommended_actions": [
+      "Block source IP at perimeter firewall immediately",
+      "Enable full packet capture on the source IP for 30 minutes",
+      "Alert SOC analyst for manual review of source IP reputation",
+      "Check threat intelligence feeds for known scanner IP",
+      "Review firewall rules for exposed services on scanned hosts"
+    ],
+    "response_playbook": {
+      "name": "Port Scan Response Playbook",
+      "steps": [
+        "1. Identify source IP and classify as internal vs external",
+        "2. Pull IP reputation from threat intelligence feed",
+        "3. If external: block at border firewall and notify NOC",
+        "4. If internal: identify asset owner and investigate credentials",
+        "5. Enable NetFlow logging for all source IP traffic",
+        "6. Correlate with DHCP logs to confirm device identity",
+        "7. Escalate to Tier 2 analyst if scan targets critical assets",
+        "8. Document in incident ticket and set 24-hour monitoring watch"
+      ]
+    },
+    "related_techniques": ["T1595", "T1590", "T1592", "T1589"],
+    "next_likely_techniques": ["T1566", "T1133", "T1190", "T1059"],
+    "next_likely_stages": ["Initial Access", "Execution"],
+    "references": [
+      "https://attack.mitre.org/techniques/T1046/",
+      "https://www.sans.org/reading-room/whitepapers/detection/detecting-network-port-scanners-34805",
+      "https://nmap.org/book/man.html"
+    ],
+    "category": "Network Discovery",
+    "tags": ["scanning", "network", "discovery", "recon", "nmap"],
+    "future_extension_metadata": {
+      "sigma_rule_ids": [],
+      "yara_rule_ids": [],
+      "cve_ids": [],
+      "threat_actor_associations": [],
+      "malware_family_associations": []
+    }
+  },
+  {
+    "attack_id": "SKB-RECON-002",
+    "attack_name": "Active DNS Enumeration",
+    "mitre_technique": "T1595",
+    "mitre_tactic": "Reconnaissance",
+    "description": "Adversary performs active DNS queries to enumerate subdomains, mail servers, and other infrastructure of the target organization. Provides target mapping without direct network contact.",
+    "severity": "low",
+    "indicators": [
+      "High volume DNS queries for non-existent subdomains (NXDOMAIN flood)",
+      "DNS zone transfer attempts (AXFR queries)",
+      "Queries for MX, SPF, and DMARC records in rapid succession",
+      "DNS query patterns matching known enumeration tools (dnsx, amass, subfinder)"
+    ],
+    "detection_logic": "Detect AXFR (zone transfer) attempts from unauthorized sources. Alert on source IPs generating more than 100 NXDOMAIN responses within 5 minutes. Monitor for sequential subdomain brute-force patterns.",
+    "recommended_actions": [
+      "Review DNS server configuration for zone transfer restrictions",
+      "Block zone transfer from all non-authoritative nameservers",
+      "Enable DNS query logging and forward to SIEM",
+      "Review public DNS records for over-exposure"
+    ],
+    "response_playbook": {
+      "name": "DNS Enumeration Response Playbook",
+      "steps": [
+        "1. Identify source IP performing enumeration",
+        "2. Block source IP at DNS resolver level",
+        "3. Review DNS server configuration for zone transfer exposure",
+        "4. Audit public DNS records for sensitive infrastructure leakage",
+        "5. Notify security team and log for correlation with later attack stages"
+      ]
+    },
+    "related_techniques": ["T1046", "T1590", "T1589"],
+    "next_likely_techniques": ["T1566", "T1190", "T1078"],
+    "next_likely_stages": ["Initial Access"],
+    "references": [
+      "https://attack.mitre.org/techniques/T1595/",
+      "https://owasp.org/www-community/attacks/DNS_Zone_Transfer"
+    ],
+    "category": "DNS Intelligence",
+    "tags": ["dns", "enumeration", "recon", "zone-transfer"],
+    "future_extension_metadata": {
+      "sigma_rule_ids": [],
+      "yara_rule_ids": [],
+      "cve_ids": [],
+      "threat_actor_associations": [],
+      "malware_family_associations": []
+    }
+  }
+]

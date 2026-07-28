@@ -1,18 +1,25 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from dfnetx_core.security.auth import require_admin
 import time
 
 router = APIRouter(tags=["Admin"])
 
 class HealthResponse(BaseModel):
-    status: str
-    uptime_seconds: float
-    threat_engine: dict
-    prediction_engine: dict
-    investigation_engine: dict
+    status: str = Field(..., description="System overall status (e.g. healthy)")
+    uptime_seconds: float = Field(..., description="System uptime in seconds")
+    threat_engine: dict = Field(..., description="Threat engine status information")
+    prediction_engine: dict = Field(..., description="Prediction engine status information")
+    investigation_engine: dict = Field(..., description="Investigation engine status information")
 
-@router.get("/health")
+class ReadyResponse(BaseModel):
+    status: str = Field(..., description="Readiness status (e.g. ready)")
+
+class TokenResponse(BaseModel):
+    access_token: str = Field(..., description="JWT access token")
+    token_type: str = Field(..., description="Token type (e.g. bearer)")
+
+@router.get("/health", response_model=HealthResponse, summary="Get overall platform health")
 async def get_health(request: Request):
     engines = getattr(request.app.state, "engines", None)
     start_time = getattr(request.app.state, "start_time", time.time())
@@ -29,11 +36,11 @@ async def get_health(request: Request):
         "investigation_engine": invest.get_status() if invest else {"status": "offline"},
     }
 
-@router.get("/ready")
+@router.get("/ready", response_model=ReadyResponse, summary="Check readiness probe")
 async def get_ready():
     return {"status": "ready"}
 
-@router.post("/auth/token")
+@router.post("/auth/token", response_model=TokenResponse, summary="Issue authentication token")
 async def issue_token(request: Request):
     """Issue a JWT token for admin API key holders."""
     from dfnetx_core.security.auth import create_access_token, get_current_user
@@ -48,4 +55,5 @@ async def issue_token(request: Request):
         raise HTTPException(status_code=401, detail="Valid X-API-Key required to issue token")
     token = create_access_token({"sub": "admin_user", "role": "admin"})
     return {"access_token": token, "token_type": "bearer"}
+
 

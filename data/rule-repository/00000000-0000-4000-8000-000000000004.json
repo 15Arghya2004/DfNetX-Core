@@ -14,11 +14,26 @@
         }
     ],
     "conditions": {
-        "all": [
+        "any": [
             {
                 "field": "event_type",
-                "operator": "equals",
-                "value": "outbound_connection"
+                "operator": "in",
+                "value": ["outbound_connection", "alert", "wazuh_alert"]
+            },
+            {
+                "field": "threat.signature",
+                "operator": "contains",
+                "value": "meterpreter"
+            },
+            {
+                "field": "threat.signature",
+                "operator": "contains",
+                "value": "meterpreter"
+            },
+            {
+                "field": "threat.category",
+                "operator": "contains",
+                "value": "trojan"
             }
         ]
     },

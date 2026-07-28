@@ -1,0 +1,36 @@
+{
+    "rule_id": "00000000-0000-4000-8000-000000000023",
+    "rule_name": "Suricata NIDS Signature Alert",
+    "description": "Detects Suricata NIDS Signature Alert",
+    "category": "Network IDS",
+    "severity": "high",
+    "confidence": 85,
+    "base_risk_score": 75,
+    "version": "2",
+    "mitre_mapping": [
+        {
+            "tactic": "Initial Access",
+            "technique_id": "T1190"
+        }
+    ],
+    "conditions": {
+        "all": [
+            {
+                "field": "event_type",
+                "operator": "equals",
+                "value": "alert"
+            },
+            {
+                "field": "threat.signature",
+                "operator": "exists",
+                "value": ""
+            }
+        ]
+    },
+    "recommended_actions": [
+        {
+            "step": 1,
+            "action": "Investigate immediately."
+        }
+    ]
+}

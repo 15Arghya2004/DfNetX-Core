@@ -1,0 +1,63 @@
+{
+    "rule_id": "00000000-0000-4000-8000-000000000028",
+    "rule_name": "Suricata Executable File Inspection",
+    "description": "Detects Suricata Executable File Inspection",
+    "category": "File Info",
+    "severity": "medium",
+    "confidence": 85,
+    "base_risk_score": 50,
+    "version": "2",
+    "mitre_mapping": [
+        {
+            "tactic": "Collection",
+            "technique_id": "T1005"
+        }
+    ],
+    "conditions": {
+        "all": [
+            {
+                "field": "event_type",
+                "operator": "equals",
+                "value": "fileinfo"
+            }
+        ],
+        "any": [
+            {
+                "field": "file.name",
+                "operator": "ends_with",
+                "value": ".exe"
+            },
+            {
+                "field": "file.name",
+                "operator": "ends_with",
+                "value": ".dll"
+            },
+            {
+                "field": "file.name",
+                "operator": "ends_with",
+                "value": ".sh"
+            },
+            {
+                "field": "file.name",
+                "operator": "ends_with",
+                "value": ".elf"
+            },
+            {
+                "field": "file.name",
+                "operator": "ends_with",
+                "value": ".bat"
+            },
+            {
+                "field": "file.name",
+                "operator": "ends_with",
+                "value": ".ps1"
+            }
+        ]
+    },
+    "recommended_actions": [
+        {
+            "step": 1,
+            "action": "Investigate immediately."
+        }
+    ]
+}

@@ -1,0 +1,56 @@
+[
+  {
+    "attack_id": "SKB-PERSIST-001",
+    "attack_name": "Registry Run Key Persistence",
+    "mitre_technique": "T1547",
+    "mitre_tactic": "Persistence",
+    "description": "Adversary adds a malicious entry to Windows Registry Run keys to ensure their malware executes at user login or system boot. One of the most common Windows persistence mechanisms.",
+    "severity": "high",
+    "indicators": [
+      "New entry in HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run",
+      "New entry in HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run",
+      "Suspicious executable path in Run key (AppData, Temp, ProgramData)",
+      "Registry modification by non-system processes",
+      "Run key pointing to encoded or obfuscated command"
+    ],
+    "detection_logic": "Monitor Event ID 4657 (Registry value modified) for Run and RunOnce keys. Alert on new entries pointing to user-writable directories (AppData, Temp). Detect encoded PowerShell or cmd.exe in registry values. Use Sysmon Event ID 13 (Registry value set) for enhanced coverage.",
+    "recommended_actions": [
+      "Identify and remove the malicious registry entry immediately",
+      "Terminate the running process associated with the persistence",
+      "Review all recent processes that modified the registry",
+      "Audit all Run keys for unauthorized entries",
+      "Enable persistent registry monitoring via Sysmon or EDR"
+    ],
+    "response_playbook": {
+      "name": "Registry Persistence Response Playbook",
+      "steps": [
+        "1. Identify malicious Run key entry and record its value",
+        "2. Delete the malicious registry entry",
+        "3. Terminate the associated malicious process",
+        "4. Locate and remove the malicious binary referenced",
+        "5. Audit all Run key locations across all user profiles",
+        "6. Check for additional persistence mechanisms on the host",
+        "7. Perform full AV and EDR scan of the affected system",
+        "8. Review lateral movement from the compromised host",
+        "9. Reset user credentials that may have been harvested",
+        "10. Document all persistence artifacts for incident report"
+      ]
+    },
+    "related_techniques": ["T1037", "T1053", "T1543", "T1574"],
+    "next_likely_techniques": ["T1068", "T1110", "T1055"],
+    "next_likely_stages": ["Privilege Escalation", "Credential Access"],
+    "references": [
+      "https://attack.mitre.org/techniques/T1547/",
+      "https://docs.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys"
+    ],
+    "category": "Windows Persistence",
+    "tags": ["registry", "persistence", "windows", "startup", "run-key"],
+    "future_extension_metadata": {
+      "sigma_rule_ids": [],
+      "yara_rule_ids": [],
+      "cve_ids": [],
+      "threat_actor_associations": ["APT28", "Lazarus Group"],
+      "malware_family_associations": ["FinFisher", "njRAT", "AsyncRAT"]
+    }
+  }
+]

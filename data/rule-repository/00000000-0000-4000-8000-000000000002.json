@@ -17,8 +17,8 @@
         "all": [
             {
                 "field": "event_type",
-                "operator": "equals",
-                "value": "connection_attempt"
+                "operator": "in",
+                "value": ["connection_attempt", "alert", "wazuh_alert"]
             }
         ]
     },

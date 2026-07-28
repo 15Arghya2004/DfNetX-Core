@@ -1,0 +1,59 @@
+[
+  {
+    "attack_id": "SKB-RANSOM-001",
+    "attack_name": "Ransomware Multi-Stage Attack",
+    "mitre_technique": "T1486",
+    "mitre_tactic": "Impact",
+    "description": "Full multi-stage ransomware campaign encompassing initial access, lateral movement, credential theft, and final encryption payload. Modern ransomware operations are conducted by organized criminal groups with sophisticated tooling.",
+    "severity": "critical",
+    "indicators": [
+      "Phishing or exploit kit initial compromise",
+      "Cobalt Strike or similar framework beaconing",
+      "Credential dumping via Mimikatz or similar tool",
+      "Domain controller compromise",
+      "Active Directory enumeration and GPO manipulation",
+      "Backup deletion via vssadmin",
+      "Mass file encryption with ransom note creation"
+    ],
+    "detection_logic": "Correlate all known ransomware pre-cursor tactics: spearphishing + execution + credential dumping + lateral movement + backup deletion + encryption. Each stage triggers escalating alerts. Final encryption stage triggers CRITICAL ransomware alert.",
+    "recommended_actions": [
+      "Implement the full Ransomware Response Playbook immediately",
+      "Engage specialized ransomware IR team",
+      "Activate business continuity and disaster recovery",
+      "Notify law enforcement and relevant regulatory bodies"
+    ],
+    "response_playbook": {
+      "name": "Ransomware Campaign Response Playbook",
+      "steps": [
+        "1. Activate incident command structure",
+        "2. Isolate all compromised network segments",
+        "3. Preserve all system memory before shutdown",
+        "4. Identify and contain patient zero (initial compromise)",
+        "5. Map full lateral movement path of attackers",
+        "6. Verify backup availability and integrity",
+        "7. Activate business continuity procedures",
+        "8. Notify law enforcement (FBI, CISA, local authorities)",
+        "9. Engage ransomware negotiation counsel if considering engagement",
+        "10. Begin rebuilding from clean backups",
+        "11. Remediate all exploited vulnerabilities",
+        "12. Publish internal and external incident communications"
+      ]
+    },
+    "related_techniques": ["T1566", "T1059", "T1110", "T1021", "T1490", "T1486"],
+    "next_likely_techniques": [],
+    "next_likely_stages": [],
+    "references": [
+      "https://attack.mitre.org/techniques/T1486/",
+      "https://www.cisa.gov/stopransomware"
+    ],
+    "category": "Ransomware",
+    "tags": ["ransomware", "campaign", "multi-stage", "critical", "apt", "extortion"],
+    "future_extension_metadata": {
+      "sigma_rule_ids": [],
+      "yara_rule_ids": [],
+      "cve_ids": [],
+      "threat_actor_associations": ["Conti Group", "LockBit", "REvil"],
+      "malware_family_associations": ["LockBit", "Conti", "BlackCat"]
+    }
+  }
+]

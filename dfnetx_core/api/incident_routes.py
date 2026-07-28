@@ -1,12 +1,30 @@
 from fastapi import APIRouter, Depends, Request, HTTPException
+from pydantic import BaseModel, Field
+from typing import List, Dict, Any, Optional
 from dfnetx_core.security.auth import require_soc_analyst
 from fastapi.responses import FileResponse, PlainTextResponse
 import logging
 import os
+from dfnetx_core.api.investigation_routes import InvestigationIncidentModel, _clean_investigation
 
 router = APIRouter(tags=["Incident"])
 
-@router.get("/{incident_id}")
+class IncidentAssignResponse(BaseModel):
+    status: str = Field(..., description="Action status")
+    incident_id: str = Field(..., description="Unique incident identifier")
+    assignee: str = Field(..., description="Assigned user")
+
+class IncidentCloseResponse(BaseModel):
+    status: str = Field(..., description="Action status")
+    incident_id: str = Field(..., description="Unique incident identifier")
+    case_status: str = Field(..., description="New case status")
+
+class IncidentReopenResponse(BaseModel):
+    status: str = Field(..., description="Action status")
+    incident_id: str = Field(..., description="Unique incident identifier")
+    case_status: str = Field(..., description="New case status")
+
+@router.get("/{incident_id}", response_model=InvestigationIncidentModel, summary="Get incident details")
 async def get_incident(request: Request, incident_id: str):
     invest_engine = getattr(request.app.state.engines, "investigation", None)
     if not invest_engine:
@@ -15,9 +33,9 @@ async def get_incident(request: Request, incident_id: str):
     report = invest_engine.get_incident(incident_id)
     if not report:
         raise HTTPException(status_code=404, detail="Incident not found")
-    return report
+    return _clean_investigation(report)
 
-@router.get("/{incident_id}/export/json")
+@router.get("/{incident_id}/export/json", response_class=FileResponse, summary="Export incident to JSON", dependencies=[Depends(require_soc_analyst)])
 async def export_json(request: Request, incident_id: str):
     invest_engine = getattr(request.app.state.engines, "investigation", None)
     if not invest_engine:
@@ -28,28 +46,29 @@ async def export_json(request: Request, incident_id: str):
         raise HTTPException(status_code=404, detail="JSON export failed or not found")
     return FileResponse(path, media_type='application/json', filename=os.path.basename(path))
 
-@router.get("/{incident_id}/export/pdf")
-async def export_pdf(request: Request, incident_id: str):
+@router.get("/{incident_id}/export/pdf", response_class=FileResponse, summary="Export incident to PDF", dependencies=[Depends(require_soc_analyst)])
+async def export_pdf(request: Request, incident_id: str, report_type: str = "technical"):
     invest_engine = getattr(request.app.state.engines, "investigation", None)
     if not invest_engine:
         raise HTTPException(status_code=503, detail="Investigation engine offline")
         
-    path = invest_engine.export_pdf(incident_id)
+    path = invest_engine.export_pdf(incident_id, report_type=report_type)
     if not path or not os.path.exists(path):
         raise HTTPException(status_code=404, detail="PDF export failed or not found")
     return FileResponse(path, media_type='application/pdf', filename=os.path.basename(path))
 
-@router.post("/{incident_id}/assign")
+@router.post("/{incident_id}/assign", response_model=IncidentAssignResponse, summary="Assign incident case")
 async def assign_incident(request: Request, incident_id: str, assignee: str):
     invest_engine = getattr(request.app.state.engines, "investigation", None)
     if not invest_engine:
         raise HTTPException(status_code=503, detail="Investigation engine offline")
     
-    invest_engine.case_store.assign_case(incident_id, assignee)
+    invest_engine.case_store.assign_case(incident_id, "system", assignee)
     return {"status": "success", "incident_id": incident_id, "assignee": assignee}
 
-@router.post("/{incident_id}/close")
+@router.post("/{incident_id}/close", response_model=IncidentCloseResponse, summary="Close incident case")
 async def close_incident(request: Request, incident_id: str):
+
     invest_engine = getattr(request.app.state.engines, "investigation", None)
     if not invest_engine:
         raise HTTPException(status_code=503, detail="Investigation engine offline")
@@ -117,7 +136,7 @@ async def close_incident(request: Request, incident_id: str):
 
     return {"status": "success", "incident_id": incident_id, "case_status": "CLOSED"}
 
-@router.post("/{incident_id}/reopen")
+@router.post("/{incident_id}/reopen", response_model=IncidentReopenResponse, summary="Reopen incident case")
 async def reopen_incident(request: Request, incident_id: str):
     invest_engine = getattr(request.app.state.engines, "investigation", None)
     if not invest_engine:

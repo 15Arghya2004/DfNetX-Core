@@ -1,0 +1,57 @@
+[
+  {
+    "attack_id": "SKB-LM-001",
+    "attack_name": "Remote Services Lateral Movement (SMB/WMI)",
+    "mitre_technique": "T1021",
+    "mitre_tactic": "Lateral Movement",
+    "description": "Adversary uses valid credentials to authenticate to remote systems via SMB, WMI, WinRM, or RDP and execute malicious code on those systems. This is the primary mechanism for spreading through enterprise networks after initial compromise.",
+    "severity": "critical",
+    "indicators": [
+      "Logon Type 3 (Network) from internal source IP to multiple targets in rapid succession",
+      "PsExec or equivalent service creation on remote host",
+      "WMI process creation on remote host (WMIC /node:target process call create)",
+      "Lateral movement via Pass-the-Hash or Pass-the-Ticket",
+      "Event ID 4648 (Logon using explicit credentials) from non-service account",
+      "New service created remotely (Event ID 7045) with suspicious binary path"
+    ],
+    "detection_logic": "Detect Type 3 logons from internal IPs to more than 3 unique hosts within 10 minutes. Alert on remote service creation (Event ID 7045) from lateral movement source. Monitor WMI remote process creation patterns. Detect PsExec artifacts (PSEXESVC service, pipe creation). Alert on Pass-the-Hash patterns via Sysmon network events.",
+    "recommended_actions": [
+      "Block lateral movement source IP at internal network level",
+      "Force password reset for all credentials used in lateral movement",
+      "Isolate all hosts touched by the lateral movement activity",
+      "Revoke active sessions on all laterally accessed hosts",
+      "Enable SMB signing to prevent relay attacks"
+    ],
+    "response_playbook": {
+      "name": "Lateral Movement Response Playbook",
+      "steps": [
+        "1. Map all hosts accessed by the lateral movement source IP",
+        "2. Isolate each compromised host from the network",
+        "3. Force password reset for all credentials used in movement",
+        "4. Revoke active Kerberos tickets and NTLM sessions",
+        "5. Review actions taken on each laterally accessed host",
+        "6. Scan all laterally accessed hosts for persistence mechanisms",
+        "7. Check for data staging or exfiltration on accessed hosts",
+        "8. Enable SMB signing and network segmentation controls",
+        "9. Review service accounts used in lateral movement",
+        "10. Escalate to domain-level incident if DC was accessed"
+      ]
+    },
+    "related_techniques": ["T1570", "T1534", "T1550", "T1078"],
+    "next_likely_techniques": ["T1074", "T1041", "T1486"],
+    "next_likely_stages": ["Collection", "Exfiltration", "Impact"],
+    "references": [
+      "https://attack.mitre.org/techniques/T1021/",
+      "https://www.microsoft.com/en-us/security/blog/2019/08/08/lateral-movement-with-wmi-and-psexec/"
+    ],
+    "category": "Lateral Movement",
+    "tags": ["smb", "wmi", "lateral-movement", "psexec", "pass-the-hash", "winrm"],
+    "future_extension_metadata": {
+      "sigma_rule_ids": [],
+      "yara_rule_ids": [],
+      "cve_ids": [],
+      "threat_actor_associations": ["APT28", "APT29", "Conti Group"],
+      "malware_family_associations": ["Cobalt Strike", "Metasploit", "PsExec"]
+    }
+  }
+]

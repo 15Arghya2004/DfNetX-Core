@@ -48,11 +48,27 @@ def _get_db() -> str:
     return _db_path
 
 
+def _get_connection() -> sqlite3.Connection:
+    conn = sqlite3.connect(_get_db(), timeout=30.0)
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=30000")
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _get_connection() -> sqlite3.Connection:
+    conn = sqlite3.connect(_get_db(), timeout=30.0)
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=30000")
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
 # ── Publisher ──────────────────────────────────────────────────────────────────
 class EventPublisher:
     def publish(self, topic: str, message: dict) -> bool:
         try:
-            conn = sqlite3.connect(_get_db())
+            conn = _get_connection()
             conn.execute(
                 "INSERT INTO events (topic, payload) VALUES (?, ?)",
                 (topic, json.dumps(message))
@@ -70,10 +86,11 @@ class EventSubscriber:
     def __init__(self):
         self.running = False
         self.last_id = self._get_max_id()
+        self._thread = None
 
     def _get_max_id(self) -> int:
         try:
-            conn = sqlite3.connect(_get_db())
+            conn = _get_connection()
             row = conn.execute("SELECT MAX(id) FROM events").fetchone()
             conn.close()
             return row[0] if row and row[0] is not None else 0
@@ -88,8 +105,7 @@ class EventSubscriber:
             local_last = self.last_id
             while self.running:
                 try:
-                    conn = sqlite3.connect(_get_db())
-                    conn.row_factory = sqlite3.Row
+                    conn = _get_connection()
                     rows = conn.execute(
                         "SELECT id, payload FROM events WHERE topic = ? AND id > ? ORDER BY id ASC",
                         (topic, local_last)
@@ -106,11 +122,14 @@ class EventSubscriber:
                 time.sleep(0.2)
 
         t = threading.Thread(target=poll_loop, daemon=True)
+        self._thread = t
         t.start()
         return t
 
     def stop(self):
         self.running = False
+        if self._thread and self._thread.is_alive():
+            self._thread.join(timeout=1.0)
 
 
 # ── Direct read helpers (used by Investigation collectors in-process) ─────────

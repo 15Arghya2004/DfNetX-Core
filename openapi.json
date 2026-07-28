@@ -1,1 +1,4680 @@
-{"openapi":"3.1.0","info":{"title":"DfNetX Core Platform","description":"Unified DfNetX Cybersecurity Platform","version":"7.0.0"},"paths":{"/api/v1/threat/events/ingest":{"post":{"tags":["Threat"],"summary":"Ingest Event","operationId":"ingest_event_api_v1_threat_events_ingest_post","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/EventPayload"}}},"required":true},"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/threat/status":{"get":{"tags":["Threat"],"summary":"Get Threat Status","operationId":"get_threat_status_api_v1_threat_status_get","responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}}}}},"/api/v1/predictions/forecast":{"get":{"tags":["Prediction"],"summary":"Get Forecast","operationId":"get_forecast_api_v1_predictions_forecast_get","responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}}}}},"/api/v1/predictions/forecast/{source_ip}":{"get":{"tags":["Prediction"],"summary":"Get Forecast For Ip","operationId":"get_forecast_for_ip_api_v1_predictions_forecast__source_ip__get","parameters":[{"name":"source_ip","in":"path","required":true,"schema":{"type":"string","title":"Source Ip"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/predictions/history":{"get":{"tags":["Prediction"],"summary":"Get History","operationId":"get_history_api_v1_predictions_history_get","parameters":[{"name":"limit","in":"query","required":false,"schema":{"type":"integer","default":50,"title":"Limit"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/investigations/generate/{source_ip}":{"post":{"tags":["Investigation"],"summary":"Generate Investigation","operationId":"generate_investigation_api_v1_investigations_generate__source_ip__post","parameters":[{"name":"source_ip","in":"path","required":true,"schema":{"type":"string","title":"Source Ip"}},{"name":"severity","in":"query","required":false,"schema":{"type":"string","default":"high","title":"Severity"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/investigations/incidents":{"get":{"tags":["Investigation"],"summary":"Get Incidents","operationId":"get_incidents_api_v1_investigations_incidents_get","responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}}}}},"/api/v1/incidents/{incident_id}":{"get":{"tags":["Incident"],"summary":"Get Incident","operationId":"get_incident_api_v1_incidents__incident_id__get","parameters":[{"name":"incident_id","in":"path","required":true,"schema":{"type":"string","title":"Incident Id"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/incidents/{incident_id}/export/json":{"get":{"tags":["Incident"],"summary":"Export Json","operationId":"export_json_api_v1_incidents__incident_id__export_json_get","parameters":[{"name":"incident_id","in":"path","required":true,"schema":{"type":"string","title":"Incident Id"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/incidents/{incident_id}/export/pdf":{"get":{"tags":["Incident"],"summary":"Export Pdf","operationId":"export_pdf_api_v1_incidents__incident_id__export_pdf_get","parameters":[{"name":"incident_id","in":"path","required":true,"schema":{"type":"string","title":"Incident Id"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/incidents/{incident_id}/assign":{"post":{"tags":["Incident"],"summary":"Assign Incident","operationId":"assign_incident_api_v1_incidents__incident_id__assign_post","parameters":[{"name":"incident_id","in":"path","required":true,"schema":{"type":"string","title":"Incident Id"}},{"name":"assignee","in":"query","required":true,"schema":{"type":"string","title":"Assignee"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/incidents/{incident_id}/close":{"post":{"tags":["Incident"],"summary":"Close Incident","operationId":"close_incident_api_v1_incidents__incident_id__close_post","parameters":[{"name":"incident_id","in":"path","required":true,"schema":{"type":"string","title":"Incident Id"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/incidents/{incident_id}/reopen":{"post":{"tags":["Incident"],"summary":"Reopen Incident","operationId":"reopen_incident_api_v1_incidents__incident_id__reopen_post","parameters":[{"name":"incident_id","in":"path","required":true,"schema":{"type":"string","title":"Incident Id"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/rules/":{"get":{"tags":["Rules"],"summary":"List Rules","operationId":"list_rules_api_v1_rules__get","responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}}}},"post":{"tags":["Rules"],"summary":"Create Rule","operationId":"create_rule_api_v1_rules__post","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/RulePayload"}}},"required":true},"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/rules/{rule_id}":{"get":{"tags":["Rules"],"summary":"Get Rule","operationId":"get_rule_api_v1_rules__rule_id__get","parameters":[{"name":"rule_id","in":"path","required":true,"schema":{"type":"string","title":"Rule Id"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}},"put":{"tags":["Rules"],"summary":"Update Rule","operationId":"update_rule_api_v1_rules__rule_id__put","parameters":[{"name":"rule_id","in":"path","required":true,"schema":{"type":"string","title":"Rule Id"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/RulePayload"}}}},"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}},"delete":{"tags":["Rules"],"summary":"Delete Rule","operationId":"delete_rule_api_v1_rules__rule_id__delete","parameters":[{"name":"rule_id","in":"path","required":true,"schema":{"type":"string","title":"Rule Id"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/rules/test":{"post":{"tags":["Rules"],"summary":"Test Rule","operationId":"test_rule_api_v1_rules_test_post","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TestPayload"}}},"required":true},"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/connectors/":{"get":{"tags":["Connectors"],"summary":"List Connectors","operationId":"list_connectors_api_v1_connectors__get","responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}}}}},"/api/v1/connectors/{connector_name}/enable":{"post":{"tags":["Connectors"],"summary":"Enable Connector","operationId":"enable_connector_api_v1_connectors__connector_name__enable_post","parameters":[{"name":"connector_name","in":"path","required":true,"schema":{"type":"string","title":"Connector Name"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/connectors/{connector_name}/disable":{"post":{"tags":["Connectors"],"summary":"Disable Connector","operationId":"disable_connector_api_v1_connectors__connector_name__disable_post","parameters":[{"name":"connector_name","in":"path","required":true,"schema":{"type":"string","title":"Connector Name"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/connectors/enrich/{ip}":{"post":{"tags":["Connectors"],"summary":"Enrich Ip","operationId":"enrich_ip_api_v1_connectors_enrich__ip__post","parameters":[{"name":"ip","in":"path","required":true,"schema":{"type":"string","title":"Ip"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/admin/health":{"get":{"tags":["Admin"],"summary":"Get Health","operationId":"get_health_api_v1_admin_health_get","responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}}}}},"/api/v1/admin/ready":{"get":{"tags":["Admin"],"summary":"Get Ready","operationId":"get_ready_api_v1_admin_ready_get","responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}}}}},"/api/v1/admin/auth/token":{"post":{"tags":["Admin"],"summary":"Issue Token","description":"Issue a JWT token for admin API key holders.","operationId":"issue_token_api_v1_admin_auth_token_post","responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}}}}},"/api/v1/suppression/":{"post":{"tags":["Suppression"],"summary":"Create Suppression","operationId":"create_suppression_api_v1_suppression__post","security":[{"APIKeyHeader":[]},{"HTTPBearer":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SuppressionPayload"}}}},"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{"type":"object","title":"Response Create Suppression Api V1 Suppression  Post"}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}},"get":{"tags":["Suppression"],"summary":"List Suppressions","operationId":"list_suppressions_api_v1_suppression__get","security":[{"APIKeyHeader":[]},{"HTTPBearer":[]}],"parameters":[{"name":"suppression_type","in":"query","required":false,"schema":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Suppression Type"}},{"name":"active_only","in":"query","required":false,"schema":{"type":"boolean","default":true,"title":"Active Only"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"},"title":"Response List Suppressions Api V1 Suppression  Get"}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/suppression/{suppression_id}":{"delete":{"tags":["Suppression"],"summary":"Delete Suppression","operationId":"delete_suppression_api_v1_suppression__suppression_id__delete","security":[{"APIKeyHeader":[]},{"HTTPBearer":[]}],"parameters":[{"name":"suppression_id","in":"path","required":true,"schema":{"type":"string","title":"Suppression Id"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{"type":"object","title":"Response Delete Suppression Api V1 Suppression  Suppression Id  Delete"}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/suppression/maintenance":{"post":{"tags":["Suppression"],"summary":"Create Maintenance Window","operationId":"create_maintenance_window_api_v1_suppression_maintenance_post","security":[{"APIKeyHeader":[]},{"HTTPBearer":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/MaintenancePayload"}}}},"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{"type":"object","title":"Response Create Maintenance Window Api V1 Suppression Maintenance Post"}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}},"get":{"tags":["Suppression"],"summary":"List Maintenance Windows","operationId":"list_maintenance_windows_api_v1_suppression_maintenance_get","security":[{"APIKeyHeader":[]},{"HTTPBearer":[]}],"parameters":[{"name":"active_only","in":"query","required":false,"schema":{"type":"boolean","default":true,"title":"Active Only"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"},"title":"Response List Maintenance Windows Api V1 Suppression Maintenance Get"}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/soar/audit":{"get":{"tags":["SOAR"],"summary":"Get SOAR Action Audit Log","operationId":"get_audit_log_api_v1_soar_audit_get","parameters":[{"name":"limit","in":"query","required":false,"schema":{"type":"integer","default":100,"title":"Limit"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/api/v1/soar/execute":{"post":{"tags":["SOAR"],"summary":"Manually trigger a SOAR action (Simulated)","operationId":"trigger_action_api_v1_soar_execute_post","parameters":[{"name":"action_type","in":"query","required":true,"schema":{"type":"string","title":"Action Type"}},{"name":"target","in":"query","required":true,"schema":{"type":"string","title":"Target"}},{"name":"incident_id","in":"query","required":false,"schema":{"type":"string","title":"Incident Id"}}],"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/ready":{"get":{"tags":["Observability"],"summary":"Readiness Probe","operationId":"readiness_probe_ready_get","responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}}}}},"/metrics":{"get":{"tags":["Observability"],"summary":"Metrics Probe","operationId":"metrics_probe_metrics_get","responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{}}}}}}}},"components":{"schemas":{"EventPayload":{"properties":{"event":{"type":"object","title":"Event"}},"type":"object","required":["event"],"title":"EventPayload"},"HTTPValidationError":{"properties":{"detail":{"items":{"$ref":"#/components/schemas/ValidationError"},"type":"array","title":"Detail"}},"type":"object","title":"HTTPValidationError"},"MaintenancePayload":{"properties":{"name":{"type":"string","title":"Name"},"start_time":{"type":"string","title":"Start Time"},"end_time":{"type":"string","title":"End Time"},"scope":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Scope","default":"global"},"scope_value":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Scope Value"}},"type":"object","required":["name","start_time","end_time"],"title":"MaintenancePayload"},"RulePayload":{"properties":{"rule":{"type":"object","title":"Rule"}},"type":"object","required":["rule"],"title":"RulePayload"},"SuppressionPayload":{"properties":{"suppression_type":{"type":"string","title":"Suppression Type"},"value":{"type":"string","title":"Value"},"rule_id":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Rule Id"},"reason":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Reason","default":""},"expires_at":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Expires At"}},"type":"object","required":["suppression_type","value"],"title":"SuppressionPayload"},"TestPayload":{"properties":{"rule":{"type":"object","title":"Rule"},"event":{"type":"object","title":"Event"}},"type":"object","required":["rule","event"],"title":"TestPayload"},"ValidationError":{"properties":{"loc":{"items":{"anyOf":[{"type":"string"},{"type":"integer"}]},"type":"array","title":"Location"},"msg":{"type":"string","title":"Message"},"type":{"type":"string","title":"Error Type"}},"type":"object","required":["loc","msg","type"],"title":"ValidationError"}},"securitySchemes":{"APIKeyHeader":{"type":"apiKey","in":"header","name":"X-API-Key"},"HTTPBearer":{"type":"http","scheme":"bearer"}}}}
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DfNetX V10 Core Platform",
+    "description": "Unified DfNetX V10 Cybersecurity Platform",
+    "version": "10.0.0"
+  },
+  "paths": {
+    "/api/v1/threat/events/ingest": {
+      "post": {
+        "tags": [
+          "Threat"
+        ],
+        "summary": "Ingest raw event",
+        "operationId": "ingest_event_api_v1_threat_events_ingest_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreatIngestResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/threat/status": {
+      "get": {
+        "tags": [
+          "Threat"
+        ],
+        "summary": "Get threat engine status",
+        "operationId": "get_threat_status_api_v1_threat_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreatStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/predictions/forecast": {
+      "get": {
+        "tags": [
+          "Prediction"
+        ],
+        "summary": "Get live attack-stage forecasts",
+        "description": "Returns the current set of live attack-stage predictions. Each forecast identifies the attacker's current kill-chain stage, the most probable next stage, and a human-readable risk level.",
+        "operationId": "get_forecast_api_v1_predictions_forecast_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PredictionForecastModel"
+                  },
+                  "type": "array",
+                  "title": "Response Get Forecast Api V1 Predictions Forecast Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/predictions/forecast/{source_ip}": {
+      "get": {
+        "tags": [
+          "Prediction"
+        ],
+        "summary": "Get forecast for a specific attacker IP",
+        "description": "Returns the latest attack-stage forecast for the specified source IP address.",
+        "operationId": "get_forecast_for_ip_api_v1_predictions_forecast__source_ip__get",
+        "parameters": [
+          {
+            "name": "source_ip",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source Ip"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionForecastModel"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/predictions/history": {
+      "get": {
+        "tags": [
+          "Prediction"
+        ],
+        "summary": "Get prediction history",
+        "description": "Returns historical attack-stage predictions up to the specified limit.",
+        "operationId": "get_history_api_v1_predictions_history_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PredictionForecastModel"
+                  },
+                  "title": "Response Get History Api V1 Predictions History Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/investigations/generate/{source_ip}": {
+      "post": {
+        "tags": [
+          "Investigation"
+        ],
+        "summary": "Trigger an investigation for a source IP",
+        "description": "Queues an investigation case for the specified attacker IP. Returns immediately; processing is asynchronous.",
+        "operationId": "generate_investigation_api_v1_investigations_generate__source_ip__post",
+        "parameters": [
+          {
+            "name": "source_ip",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source Ip"
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "high",
+              "title": "Severity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigationTriggerResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/investigations/incidents": {
+      "get": {
+        "tags": [
+          "Investigation"
+        ],
+        "summary": "List all investigation cases",
+        "description": "Returns all active and historical investigation cases with analyst-relevant summary fields.",
+        "operationId": "get_incidents_api_v1_investigations_incidents_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InvestigationIncidentModel"
+                  },
+                  "type": "array",
+                  "title": "Response Get Incidents Api V1 Investigations Incidents Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{incident_id}": {
+      "get": {
+        "tags": [
+          "Incident"
+        ],
+        "summary": "Get incident details",
+        "operationId": "get_incident_api_v1_incidents__incident_id__get",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigationIncidentModel"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{incident_id}/export/json": {
+      "get": {
+        "tags": [
+          "Incident"
+        ],
+        "summary": "Export incident to JSON",
+        "operationId": "export_json_api_v1_incidents__incident_id__export_json_get",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{incident_id}/export/pdf": {
+      "get": {
+        "tags": [
+          "Incident"
+        ],
+        "summary": "Export incident to PDF",
+        "operationId": "export_pdf_api_v1_incidents__incident_id__export_pdf_get",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{incident_id}/assign": {
+      "post": {
+        "tags": [
+          "Incident"
+        ],
+        "summary": "Assign incident case",
+        "operationId": "assign_incident_api_v1_incidents__incident_id__assign_post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "assignee",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Assignee"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentAssignResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{incident_id}/close": {
+      "post": {
+        "tags": [
+          "Incident"
+        ],
+        "summary": "Close incident case",
+        "operationId": "close_incident_api_v1_incidents__incident_id__close_post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentCloseResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{incident_id}/reopen": {
+      "post": {
+        "tags": [
+          "Incident"
+        ],
+        "summary": "Reopen incident case",
+        "operationId": "reopen_incident_api_v1_incidents__incident_id__reopen_post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentReopenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rules/": {
+      "get": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "List all rules",
+        "operationId": "list_rules_api_v1_rules__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": "array",
+                  "title": "Response List Rules Api V1 Rules  Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "Create a new rule",
+        "operationId": "create_rule_api_v1_rules__post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Create Rule Api V1 Rules  Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rules/{rule_id}": {
+      "get": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "Get a specific rule",
+        "operationId": "get_rule_api_v1_rules__rule_id__get",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Get Rule Api V1 Rules  Rule Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "Update a rule",
+        "operationId": "update_rule_api_v1_rules__rule_id__put",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulePayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Update Rule Api V1 Rules  Rule Id  Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "Delete a rule",
+        "operationId": "delete_rule_api_v1_rules__rule_id__delete",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleActionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rules/test": {
+      "post": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "Test a rule against an event",
+        "operationId": "test_rule_api_v1_rules_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Test Rule Api V1 Rules Test Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/connectors/": {
+      "get": {
+        "tags": [
+          "Connectors"
+        ],
+        "summary": "List all connectors",
+        "operationId": "list_connectors_api_v1_connectors__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectorModel"
+                  },
+                  "type": "array",
+                  "title": "Response List Connectors Api V1 Connectors  Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/connectors/{connector_name}/enable": {
+      "post": {
+        "tags": [
+          "Connectors"
+        ],
+        "summary": "Enable a connector",
+        "operationId": "enable_connector_api_v1_connectors__connector_name__enable_post",
+        "parameters": [
+          {
+            "name": "connector_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Connector Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorActionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/connectors/{connector_name}/disable": {
+      "post": {
+        "tags": [
+          "Connectors"
+        ],
+        "summary": "Disable a connector",
+        "operationId": "disable_connector_api_v1_connectors__connector_name__disable_post",
+        "parameters": [
+          {
+            "name": "connector_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Connector Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorActionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/connectors/enrich/{ip}": {
+      "post": {
+        "tags": [
+          "Connectors"
+        ],
+        "summary": "Enrich an IP address",
+        "operationId": "enrich_ip_api_v1_connectors_enrich__ip__post",
+        "parameters": [
+          {
+            "name": "ip",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ip"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Enrich Ip Api V1 Connectors Enrich  Ip  Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/health": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Get overall platform health",
+        "operationId": "get_health_api_v1_admin_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ready": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Check readiness probe",
+        "operationId": "get_ready_api_v1_admin_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/auth/token": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Issue authentication token",
+        "description": "Issue a JWT token for admin API key holders.",
+        "operationId": "issue_token_api_v1_admin_auth_token_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/suppression/": {
+      "post": {
+        "tags": [
+          "Suppression"
+        ],
+        "summary": "Create a suppression rule",
+        "description": "Creates a new suppression entry to silence alerts from a specific IP, rule, or host. Requires admin role. Suppression takes effect immediately.",
+        "operationId": "create_suppression_api_v1_suppression__post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuppressionPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuppressionCreateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Suppression"
+        ],
+        "summary": "List suppression rules",
+        "description": "Returns the current list of suppression entries. Filterable by type and active status.",
+        "operationId": "list_suppressions_api_v1_suppression__get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "suppression_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Suppression Type"
+            }
+          },
+          {
+            "name": "active_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Active Only"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SuppressionEntryModel"
+                  },
+                  "title": "Response List Suppressions Api V1 Suppression  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/suppression/{suppression_id}": {
+      "delete": {
+        "tags": [
+          "Suppression"
+        ],
+        "summary": "Delete a suppression rule",
+        "description": "Permanently removes a suppression entry. Requires admin role.",
+        "operationId": "delete_suppression_api_v1_suppression__suppression_id__delete",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "suppression_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Suppression Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuppressionDeleteResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/suppression/maintenance": {
+      "post": {
+        "tags": [
+          "Suppression"
+        ],
+        "summary": "Create a maintenance window",
+        "description": "Schedules a maintenance window during which alerts will be suppressed system-wide or for a scoped target. Requires admin role.",
+        "operationId": "create_maintenance_window_api_v1_suppression_maintenance_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaintenancePayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaintenanceWindowModel"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Suppression"
+        ],
+        "summary": "List maintenance windows",
+        "description": "Returns active or all scheduled maintenance windows.",
+        "operationId": "list_maintenance_windows_api_v1_suppression_maintenance_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "active_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Active Only"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MaintenanceWindowModel"
+                  },
+                  "title": "Response List Maintenance Windows Api V1 Suppression Maintenance Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/events": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "List raw security events",
+        "description": "Returns raw security events ingested from all collectors (Suricata, Wazuh, generic). Events are the lowest-level telemetry record. Filter by source type, event type, or source IP. Supports pagination.",
+        "operationId": "get_events_api_v1_dashboard_events_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Maximum records to return",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "Maximum records to return"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Pagination offset",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Pagination offset"
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by source type: suricata | wazuh",
+              "title": "Source"
+            },
+            "description": "Filter by source type: suricata | wazuh"
+          },
+          {
+            "name": "event_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by event type (e.g. alert, dns, http)",
+              "title": "Event Type"
+            },
+            "description": "Filter by event type (e.g. alert, dns, http)"
+          },
+          {
+            "name": "src_ip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by source IP address",
+              "title": "Src Ip"
+            },
+            "description": "Filter by source IP address"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventsListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/alerts": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "List analyst-facing security alerts",
+        "description": "Returns normalized, analyst-facing alerts generated by the DfNetX detection engine. Internal fields (DB id, raw payload, rule_id) are suppressed. Timestamps are ISO 8601. MITRE techniques include technique_id and name only. Supports pagination and filtering by severity or source type.",
+        "operationId": "get_alerts_api_v1_dashboard_alerts_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Maximum alerts to return",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "Maximum alerts to return"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Pagination offset",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Pagination offset"
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by severity: critical | high | medium | low",
+              "title": "Severity"
+            },
+            "description": "Filter by severity: critical | high | medium | low"
+          },
+          {
+            "name": "source_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by source: suricata | wazuh | generic",
+              "title": "Source Type"
+            },
+            "description": "Filter by source: suricata | wazuh | generic"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertsListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/threat-feed": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Live threat intelligence feed",
+        "description": "Provides a live threat feed of alerts ordered by most recent. Equivalent to /alerts but semantically represents the active threat surface. Used by the dashboard threat-feed panel.",
+        "operationId": "get_threat_feed_api_v1_dashboard_threat_feed_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Maximum alerts to return",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "Maximum alerts to return"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Pagination offset",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Pagination offset"
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by severity: critical | high | medium | low",
+              "title": "Severity"
+            },
+            "description": "Filter by severity: critical | high | medium | low"
+          },
+          {
+            "name": "source_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by source: suricata | wazuh | generic",
+              "title": "Source Type"
+            },
+            "description": "Filter by source: suricata | wazuh | generic"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertsListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/incidents": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "List correlated incidents",
+        "description": "Returns correlated incidents produced by the Correlation Engine. Each incident groups multiple alerts from one or more sources attributed to the same attacker. Timestamps are ISO 8601. Supports pagination.",
+        "operationId": "get_incidents_api_v1_dashboard_incidents_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "description": "Maximum incidents to return",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Maximum incidents to return"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Pagination offset",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Pagination offset"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentsListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/correlated": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "List correlated incidents (dashboard alias)",
+        "description": "Alias for /incidents consumed by the dashboard Correlated Incidents view.",
+        "operationId": "get_correlated_api_v1_dashboard_correlated_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "description": "Maximum incidents to return",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Maximum incidents to return"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Pagination offset",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Pagination offset"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentsListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/predictions": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "List live attack-stage forecasts",
+        "description": "Returns live attack-stage predictions from the DfNetX ML prediction engine. Each forecast identifies the attacker IP, current kill-chain stage, predicted next stage, transition probability, and normalized confidence score. Internal fields (forecast_json, campaign_conf, DB id) are suppressed. Empty or placeholder campaign values are returned as null.",
+        "operationId": "get_predictions_api_v1_dashboard_predictions_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Maximum forecasts to return",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Maximum forecasts to return"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionsListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/investigations": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "List automated investigation reports",
+        "description": "Returns investigation reports generated by the DfNetX Investigation Engine. Internal report blobs (report_json, report_data) are suppressed from this list view. Each entry shows the case ID, attacker IP, severity, status, and assigned analyst.",
+        "operationId": "get_investigations_api_v1_dashboard_investigations_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "description": "Maximum investigations to return",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "Maximum investigations to return"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigationsListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/timeline": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Get unified event timeline",
+        "description": "Returns a merged, chronological timeline of both raw events and alerts for a holistic view of activity. Useful for incident reconstruction and attack path tracing.",
+        "operationId": "get_timeline_api_v1_dashboard_timeline_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Maximum timeline entries to return",
+              "default": 200,
+              "title": "Limit"
+            },
+            "description": "Maximum timeline entries to return"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/metrics": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Get dashboard metrics",
+        "operationId": "get_metrics_api_v1_dashboard_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsResponseModel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/ioc": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Get IOC list",
+        "operationId": "get_iocs_api_v1_dashboard_ioc_get",
+        "parameters": [
+          {
+            "name": "ioc_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ioc Type"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IOCListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/mitre": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Get MITRE technique distribution",
+        "operationId": "get_mitre_api_v1_dashboard_mitre_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MitreListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/top-attackers": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Get top attackers",
+        "operationId": "get_top_attackers_api_v1_dashboard_top_attackers_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttackersListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/top-targets": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Get top targets",
+        "operationId": "get_top_targets_api_v1_dashboard_top_targets_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetsListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/search": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Search events",
+        "operationId": "search_events_api_v1_dashboard_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "title": "Q"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Search Events Api V1 Dashboard Search Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/assets": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Get assets",
+        "operationId": "get_assets_api_v1_dashboard_assets_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetsListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/users": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Get users",
+        "operationId": "get_users_api_v1_dashboard_users_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsersListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/status": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Get dashboard system status",
+        "operationId": "get_status_api_v1_dashboard_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponseModel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/soar/": {
+      "get": {
+        "tags": [
+          "SOAR"
+        ],
+        "summary": "Get SOAR engine status",
+        "operationId": "get_soar_status_api_v1_soar__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SOARStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/soar/audit": {
+      "get": {
+        "tags": [
+          "SOAR"
+        ],
+        "summary": "Get SOAR action audit log",
+        "description": "Returns a chronological log of all SOAR actions executed by the playbook engine.",
+        "operationId": "get_audit_log_api_v1_soar_audit_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SOARAuditResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/soar/execute": {
+      "post": {
+        "tags": [
+          "SOAR"
+        ],
+        "summary": "Manually trigger a SOAR action",
+        "description": "Manually executes a SOAR playbook action against the specified target. Runs in simulation mode by default.",
+        "operationId": "trigger_action_api_v1_soar_execute_post",
+        "parameters": [
+          {
+            "name": "action_type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Action Type"
+            }
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Target"
+            }
+          },
+          {
+            "name": "incident_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SOARExecutionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "tags": [
+          "Observability"
+        ],
+        "summary": "Readiness Probe",
+        "operationId": "readiness_probe_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trace/{event_id}": {
+      "get": {
+        "tags": [
+          "Observability"
+        ],
+        "summary": "Get Pipeline Trace",
+        "operationId": "get_pipeline_trace_api_v1_trace__event_id__get",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/connectors/health": {
+      "get": {
+        "tags": [
+          "Observability"
+        ],
+        "summary": "Get Connectors Health",
+        "operationId": "get_connectors_health_api_v1_connectors_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/invalid/events": {
+      "get": {
+        "tags": [
+          "Observability"
+        ],
+        "summary": "Get Invalid Events",
+        "operationId": "get_invalid_events_api_v1_invalid_events_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audit/logs": {
+      "get": {
+        "tags": [
+          "Observability"
+        ],
+        "summary": "Get Audit Logs",
+        "operationId": "get_audit_logs_api_v1_audit_logs_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "tags": [
+          "Observability"
+        ],
+        "summary": "Metrics Probe",
+        "operationId": "metrics_probe_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AlertResponseModel": {
+        "properties": {
+          "alert_id": {
+            "type": "string",
+            "title": "Alert Id",
+            "description": "Unique alert ID"
+          },
+          "rule_name": {
+            "type": "string",
+            "title": "Rule Name",
+            "description": "Name of the detection rule that triggered this alert"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity",
+            "description": "Severity level (critical | high | medium | low)"
+          },
+          "risk_score": {
+            "type": "number",
+            "title": "Risk Score",
+            "description": "Calculated risk score (0\u2013100)"
+          },
+          "source_ip": {
+            "type": "string",
+            "title": "Source Ip",
+            "description": "Attacking source IP address"
+          },
+          "affected_host": {
+            "type": "string",
+            "title": "Affected Host",
+            "description": "Target hostname or IP address"
+          },
+          "source_type": {
+            "type": "string",
+            "title": "Source Type",
+            "description": "Log source type (suricata | wazuh | generic)"
+          },
+          "mitre_data": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Mitre Data",
+            "description": "Observed MITRE ATT&CK techniques",
+            "default": []
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At",
+            "description": "Alert generation time (ISO 8601)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alert_id",
+          "rule_name",
+          "severity",
+          "risk_score",
+          "source_ip",
+          "affected_host",
+          "source_type",
+          "created_at"
+        ],
+        "title": "AlertResponseModel",
+        "examples": [
+          {
+            "summary": "Critical Suricata alert",
+            "value": {
+              "affected_host": "10.0.0.5",
+              "alert_id": "alert-1785141759001",
+              "created_at": "2026-07-27T12:00:00Z",
+              "mitre_data": [
+                {
+                  "name": "Command and Scripting Interpreter",
+                  "technique_id": "T1059"
+                }
+              ],
+              "risk_score": 95.0,
+              "rule_name": "ET MALWARE Meterpreter Reverse Shell",
+              "severity": "critical",
+              "source_ip": "192.168.1.100",
+              "source_type": "suricata"
+            }
+          }
+        ]
+      },
+      "AlertsListResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total count of matching alerts"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "description": "Query limit parameter"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset",
+            "description": "Query offset parameter"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/AlertResponseModel"
+            },
+            "type": "array",
+            "title": "Alerts",
+            "description": "List of alerts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "limit",
+          "offset",
+          "alerts"
+        ],
+        "title": "AlertsListResponse"
+      },
+      "AssetResponseModel": {
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "title": "Asset Id",
+            "description": "Unique asset ID"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Asset name"
+          },
+          "ip_address": {
+            "type": "string",
+            "title": "Ip Address",
+            "description": "IP address of the asset"
+          },
+          "criticality": {
+            "type": "string",
+            "title": "Criticality",
+            "description": "Criticality rating (e.g. high, medium, low)"
+          },
+          "owner": {
+            "type": "string",
+            "title": "Owner",
+            "description": "Asset owner"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_id",
+          "name",
+          "ip_address",
+          "criticality",
+          "owner"
+        ],
+        "title": "AssetResponseModel"
+      },
+      "AssetsListResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total count of assets"
+          },
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/AssetResponseModel"
+            },
+            "type": "array",
+            "title": "Assets",
+            "description": "List of assets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "assets"
+        ],
+        "title": "AssetsListResponse"
+      },
+      "AttackerResponseModel": {
+        "properties": {
+          "source_ip": {
+            "type": "string",
+            "title": "Source Ip",
+            "description": "Attacker IP address"
+          },
+          "alert_count": {
+            "type": "integer",
+            "title": "Alert Count",
+            "description": "Total alerts generated by this IP"
+          },
+          "max_risk": {
+            "type": "number",
+            "title": "Max Risk",
+            "description": "Highest risk score observed from this attacker (0\u2013100)"
+          },
+          "last_seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen",
+            "description": "Timestamp of the most recent alert from this IP (ISO 8601)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_ip",
+          "alert_count",
+          "max_risk"
+        ],
+        "title": "AttackerResponseModel",
+        "examples": [
+          {
+            "summary": "Top attacker entry",
+            "value": {
+              "alert_count": 47,
+              "last_seen": "2026-07-27T12:00:00Z",
+              "max_risk": 97.5,
+              "source_ip": "192.168.1.100"
+            }
+          }
+        ]
+      },
+      "AttackersListResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total count of tracked attackers"
+          },
+          "attackers": {
+            "items": {
+              "$ref": "#/components/schemas/AttackerResponseModel"
+            },
+            "type": "array",
+            "title": "Attackers",
+            "description": "Ranked list of top attacking IPs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "attackers"
+        ],
+        "title": "AttackersListResponse"
+      },
+      "ConnectorActionResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Action status"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Status message detailing the action result"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "ConnectorActionResponse"
+      },
+      "ConnectorModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Name of the connector"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "True if the connector is enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "enabled"
+        ],
+        "title": "ConnectorModel"
+      },
+      "EventPayload": {
+        "properties": {
+          "event": {
+            "type": "object",
+            "title": "Event",
+            "description": "Raw security event payload. Supports Suricata EVE JSON, Wazuh JSON, and generic normalized log telemetry. Must include 'timestamp' and at least one of: 'event_type', 'type', or a 'rule' dict."
+          }
+        },
+        "type": "object",
+        "required": [
+          "event"
+        ],
+        "title": "EventPayload",
+        "examples": [
+          {
+            "description": "A network intrusion alert from the Suricata IDS engine.",
+            "summary": "Suricata IDS Alert",
+            "value": {
+              "event": {
+                "alert": {
+                  "category": "A Network Trojan was Detected",
+                  "severity": 1,
+                  "signature": "ET MALWARE Meterpreter Reverse Shell",
+                  "signature_id": 2019284
+                },
+                "dest_ip": "10.0.0.5",
+                "dest_port": 443,
+                "event_type": "alert",
+                "proto": "TCP",
+                "severity": "critical",
+                "source_type": "suricata",
+                "src_ip": "192.168.1.100",
+                "src_port": 54321,
+                "timestamp": "2026-07-27T12:00:00.000Z"
+              }
+            }
+          },
+          {
+            "description": "A host-based intrusion detection alert from the Wazuh HIDS agent.",
+            "summary": "Wazuh Host Alert",
+            "value": {
+              "event": {
+                "agent": {
+                  "id": "001",
+                  "ip": "10.0.0.5",
+                  "name": "web-server-prod"
+                },
+                "data": {
+                  "dstip": "10.0.0.5",
+                  "srcip": "192.168.1.100"
+                },
+                "event_type": "alert",
+                "rule": {
+                  "description": "Rootcheck: System Audit - Process hiding via bind mount",
+                  "id": "5501",
+                  "level": 10,
+                  "mitre": {
+                    "id": [
+                      "T1014"
+                    ],
+                    "tactic": [
+                      "Defense Evasion"
+                    ],
+                    "technique": [
+                      "Rootkit"
+                    ]
+                  }
+                },
+                "severity": "high",
+                "source_type": "wazuh",
+                "timestamp": "2026-07-27T12:05:00.000Z"
+              }
+            }
+          }
+        ]
+      },
+      "EventResponseModel": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "title": "Event Id",
+            "description": "Unique event identifier"
+          },
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp",
+            "description": "ISO timestamp of the event"
+          },
+          "event_type": {
+            "type": "string",
+            "title": "Event Type",
+            "description": "Type of security event"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity",
+            "description": "Severity level"
+          },
+          "src_ip": {
+            "type": "string",
+            "title": "Src Ip",
+            "description": "Source IP address"
+          },
+          "dest_ip": {
+            "type": "string",
+            "title": "Dest Ip",
+            "description": "Destination IP address"
+          },
+          "payload": {
+            "type": "object",
+            "title": "Payload",
+            "description": "Raw event payload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "timestamp",
+          "event_type",
+          "severity",
+          "src_ip",
+          "dest_ip",
+          "payload"
+        ],
+        "title": "EventResponseModel"
+      },
+      "EventsListResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total count of matching events"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "description": "Query limit parameter"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset",
+            "description": "Query offset parameter"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventResponseModel"
+            },
+            "type": "array",
+            "title": "Events",
+            "description": "List of events"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "limit",
+          "offset",
+          "events"
+        ],
+        "title": "EventsListResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "System overall status (e.g. healthy)"
+          },
+          "uptime_seconds": {
+            "type": "number",
+            "title": "Uptime Seconds",
+            "description": "System uptime in seconds"
+          },
+          "threat_engine": {
+            "type": "object",
+            "title": "Threat Engine",
+            "description": "Threat engine status information"
+          },
+          "prediction_engine": {
+            "type": "object",
+            "title": "Prediction Engine",
+            "description": "Prediction engine status information"
+          },
+          "investigation_engine": {
+            "type": "object",
+            "title": "Investigation Engine",
+            "description": "Investigation engine status information"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "uptime_seconds",
+          "threat_engine",
+          "prediction_engine",
+          "investigation_engine"
+        ],
+        "title": "HealthResponse"
+      },
+      "IOCListResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total count of matching IOCs"
+          },
+          "iocs": {
+            "items": {
+              "$ref": "#/components/schemas/IOCResponseModel"
+            },
+            "type": "array",
+            "title": "Iocs",
+            "description": "List of IOCs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "iocs"
+        ],
+        "title": "IOCListResponse"
+      },
+      "IOCResponseModel": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "Database ID"
+          },
+          "ioc_type": {
+            "type": "string",
+            "title": "Ioc Type",
+            "description": "IOC Type (e.g. ip, domain)"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value",
+            "description": "IOC Value"
+          },
+          "source_ip": {
+            "type": "string",
+            "title": "Source Ip",
+            "description": "Source IP associated with the IOC"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At",
+            "description": "Extraction timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "ioc_type",
+          "value",
+          "source_ip",
+          "created_at"
+        ],
+        "title": "IOCResponseModel"
+      },
+      "IncidentAssignResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Action status"
+          },
+          "incident_id": {
+            "type": "string",
+            "title": "Incident Id",
+            "description": "Unique incident identifier"
+          },
+          "assignee": {
+            "type": "string",
+            "title": "Assignee",
+            "description": "Assigned user"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "incident_id",
+          "assignee"
+        ],
+        "title": "IncidentAssignResponse"
+      },
+      "IncidentCloseResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Action status"
+          },
+          "incident_id": {
+            "type": "string",
+            "title": "Incident Id",
+            "description": "Unique incident identifier"
+          },
+          "case_status": {
+            "type": "string",
+            "title": "Case Status",
+            "description": "New case status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "incident_id",
+          "case_status"
+        ],
+        "title": "IncidentCloseResponse"
+      },
+      "IncidentReopenResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Action status"
+          },
+          "incident_id": {
+            "type": "string",
+            "title": "Incident Id",
+            "description": "Unique incident identifier"
+          },
+          "case_status": {
+            "type": "string",
+            "title": "Case Status",
+            "description": "New case status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "incident_id",
+          "case_status"
+        ],
+        "title": "IncidentReopenResponse"
+      },
+      "IncidentResponseModel": {
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "title": "Incident Id",
+            "description": "Unique correlated incident identifier"
+          },
+          "correlated_at": {
+            "type": "string",
+            "title": "Correlated At",
+            "description": "Timestamp when sources were correlated (ISO 8601)"
+          },
+          "source_ip": {
+            "type": "string",
+            "title": "Source Ip",
+            "description": "Primary attacking source IP address"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity",
+            "description": "Incident severity level (critical | high | medium | low)"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "List of log source types that contributed to this incident"
+          },
+          "alert_count": {
+            "type": "integer",
+            "title": "Alert Count",
+            "description": "Total number of alerts grouped into this incident"
+          },
+          "risk_score": {
+            "type": "number",
+            "title": "Risk Score",
+            "description": "Maximum risk score across constituent alerts (0\u2013100)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident_id",
+          "correlated_at",
+          "source_ip",
+          "severity",
+          "sources",
+          "alert_count",
+          "risk_score"
+        ],
+        "title": "IncidentResponseModel",
+        "examples": [
+          {
+            "summary": "Multi-source correlated incident",
+            "value": {
+              "alert_count": 14,
+              "correlated_at": "2026-07-27T12:00:00Z",
+              "incident_id": "inc-192.168.1.100-1785082250",
+              "risk_score": 97.5,
+              "severity": "critical",
+              "source_ip": "192.168.1.100",
+              "sources": [
+                "suricata",
+                "wazuh"
+              ]
+            }
+          }
+        ]
+      },
+      "IncidentsListResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total count of correlated incidents"
+          },
+          "incidents": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentResponseModel"
+            },
+            "type": "array",
+            "title": "Incidents",
+            "description": "List of correlated incidents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "incidents"
+        ],
+        "title": "IncidentsListResponse"
+      },
+      "InvestigationIncidentModel": {
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "title": "Incident Id",
+            "description": "Unique incident identifier"
+          },
+          "source_ip": {
+            "type": "string",
+            "title": "Source Ip",
+            "description": "Attacking source IP address"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At",
+            "description": "Investigation creation timestamp"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity",
+            "description": "Calculated severity level"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Current case status (open | in_progress | closed)"
+          },
+          "assigned_analyst": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Analyst",
+            "description": "SOC analyst assigned to the case"
+          },
+          "alert_count": {
+            "type": "integer",
+            "title": "Alert Count",
+            "description": "Number of alerts attributed to this incident"
+          },
+          "mitre_techniques": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Mitre Techniques",
+            "description": "Observed MITRE ATT&CK techniques (technique_id + name)",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident_id",
+          "source_ip",
+          "created_at",
+          "severity",
+          "status",
+          "alert_count"
+        ],
+        "title": "InvestigationIncidentModel",
+        "examples": [
+          {
+            "summary": "Active investigation \u2014 lateral movement",
+            "value": {
+              "alert_count": 7,
+              "assigned_analyst": "analyst-01",
+              "created_at": "2026-07-27T12:00:00Z",
+              "incident_id": "inc-192.168.1.100-1785082250",
+              "mitre_techniques": [
+                {
+                  "name": "Valid Accounts",
+                  "technique_id": "T1078"
+                },
+                {
+                  "name": "Remote Services",
+                  "technique_id": "T1021"
+                }
+              ],
+              "severity": "critical",
+              "source_ip": "192.168.1.100",
+              "status": "in_progress"
+            }
+          }
+        ]
+      },
+      "InvestigationResponseModel": {
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "title": "Incident Id",
+            "description": "Unique incident identifier"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At",
+            "description": "Report generation timestamp (ISO 8601)"
+          },
+          "source_ip": {
+            "type": "string",
+            "title": "Source Ip",
+            "description": "Attacker IP under investigation"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity",
+            "description": "Incident severity level (critical | high | medium | low)"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Case status (open | in_progress | closed)"
+          },
+          "assigned_analyst": {
+            "type": "string",
+            "title": "Assigned Analyst",
+            "description": "SOC analyst assigned to this case"
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident_id",
+          "created_at",
+          "source_ip",
+          "severity",
+          "status",
+          "assigned_analyst"
+        ],
+        "title": "InvestigationResponseModel",
+        "examples": [
+          {
+            "summary": "Open investigation \u2014 lateral movement",
+            "value": {
+              "assigned_analyst": "analyst-01",
+              "created_at": "2026-07-27T12:00:00Z",
+              "incident_id": "inc-192.168.1.100-1785082250",
+              "severity": "critical",
+              "source_ip": "192.168.1.100",
+              "status": "in_progress"
+            }
+          }
+        ]
+      },
+      "InvestigationTriggerResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Trigger status message"
+          },
+          "source_ip": {
+            "type": "string",
+            "title": "Source Ip",
+            "description": "IP address under investigation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "source_ip"
+        ],
+        "title": "InvestigationTriggerResponse",
+        "examples": [
+          {
+            "value": {
+              "source_ip": "192.168.1.100",
+              "status": "Investigation triggered"
+            }
+          }
+        ]
+      },
+      "InvestigationsListResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total count of investigations"
+          },
+          "investigations": {
+            "items": {
+              "$ref": "#/components/schemas/InvestigationResponseModel"
+            },
+            "type": "array",
+            "title": "Investigations",
+            "description": "List of automated investigation reports"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "investigations"
+        ],
+        "title": "InvestigationsListResponse"
+      },
+      "MaintenancePayload": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Human-readable name for the maintenance window"
+          },
+          "start_time": {
+            "type": "string",
+            "title": "Start Time",
+            "description": "Window start time (ISO 8601)"
+          },
+          "end_time": {
+            "type": "string",
+            "title": "End Time",
+            "description": "Window end time (ISO 8601)"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope",
+            "description": "Scope: global | host | ip",
+            "default": "global"
+          },
+          "scope_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope Value",
+            "description": "Scope target (e.g. IP or hostname) when scope is not global"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "start_time",
+          "end_time"
+        ],
+        "title": "MaintenancePayload",
+        "examples": [
+          {
+            "summary": "Scheduled maintenance window",
+            "value": {
+              "end_time": "2026-08-13T02:00:00Z",
+              "name": "Monthly Patch Tuesday",
+              "scope": "global",
+              "start_time": "2026-08-12T22:00:00Z"
+            }
+          }
+        ]
+      },
+      "MaintenanceWindowModel": {
+        "properties": {
+          "window_id": {
+            "type": "string",
+            "title": "Window Id",
+            "description": "Unique maintenance window ID"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Human-readable window name"
+          },
+          "start_time": {
+            "type": "string",
+            "title": "Start Time",
+            "description": "Window start timestamp (ISO 8601)"
+          },
+          "end_time": {
+            "type": "string",
+            "title": "End Time",
+            "description": "Window end timestamp (ISO 8601)"
+          },
+          "scope": {
+            "type": "string",
+            "title": "Scope",
+            "description": "Scope: global | host | ip"
+          },
+          "scope_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope Value",
+            "description": "Scope target if not global"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By",
+            "description": "Username that created this window"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "description": "Whether window is currently active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "window_id",
+          "name",
+          "start_time",
+          "end_time",
+          "scope",
+          "created_by",
+          "active"
+        ],
+        "title": "MaintenanceWindowModel",
+        "examples": [
+          {
+            "summary": "Active maintenance window",
+            "value": {
+              "active": true,
+              "created_by": "admin",
+              "end_time": "2026-08-13T02:00:00Z",
+              "name": "Monthly Patch Tuesday",
+              "scope": "global",
+              "start_time": "2026-08-12T22:00:00Z",
+              "window_id": "mw-00007"
+            }
+          }
+        ]
+      },
+      "MetricsResponseModel": {
+        "properties": {
+          "total_events": {
+            "type": "integer",
+            "title": "Total Events",
+            "description": "Total security events ingested across all sources"
+          },
+          "total_alerts": {
+            "type": "integer",
+            "title": "Total Alerts",
+            "description": "Total alerts generated by the detection engine"
+          },
+          "critical_alerts": {
+            "type": "integer",
+            "title": "Critical Alerts",
+            "description": "Number of alerts classified as critical severity"
+          },
+          "high_alerts": {
+            "type": "integer",
+            "title": "High Alerts",
+            "description": "Number of alerts classified as high severity"
+          },
+          "unique_attackers": {
+            "type": "integer",
+            "title": "Unique Attackers",
+            "description": "Number of distinct attacking IP addresses observed"
+          },
+          "avg_risk_score": {
+            "type": "number",
+            "title": "Avg Risk Score",
+            "description": "Mean risk score across all active alerts (0\u2013100)"
+          },
+          "suricata_events": {
+            "type": "integer",
+            "title": "Suricata Events",
+            "description": "Events ingested from the Suricata IDS collector"
+          },
+          "wazuh_events": {
+            "type": "integer",
+            "title": "Wazuh Events",
+            "description": "Events ingested from the Wazuh HIDS collector"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_events",
+          "total_alerts",
+          "critical_alerts",
+          "high_alerts",
+          "unique_attackers",
+          "avg_risk_score",
+          "suricata_events",
+          "wazuh_events"
+        ],
+        "title": "MetricsResponseModel",
+        "examples": [
+          {
+            "summary": "Live platform metrics snapshot",
+            "value": {
+              "avg_risk_score": 68.4,
+              "critical_alerts": 12,
+              "high_alerts": 47,
+              "suricata_events": 9801,
+              "total_alerts": 263,
+              "total_events": 15234,
+              "unique_attackers": 5,
+              "wazuh_events": 5433
+            }
+          }
+        ]
+      },
+      "MitreListResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total count of MITRE techniques"
+          },
+          "techniques": {
+            "items": {
+              "$ref": "#/components/schemas/MitreResponseModel"
+            },
+            "type": "array",
+            "title": "Techniques",
+            "description": "List of MITRE techniques"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "techniques"
+        ],
+        "title": "MitreListResponse"
+      },
+      "MitreResponseModel": {
+        "properties": {
+          "technique_id": {
+            "type": "string",
+            "title": "Technique Id",
+            "description": "MITRE Technique ID"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Technique Name"
+          },
+          "tactic": {
+            "type": "string",
+            "title": "Tactic",
+            "description": "MITRE Tactic"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "Number of occurrences"
+          }
+        },
+        "type": "object",
+        "required": [
+          "technique_id",
+          "name",
+          "tactic",
+          "count"
+        ],
+        "title": "MitreResponseModel"
+      },
+      "PredictionForecastModel": {
+        "properties": {
+          "source_ip": {
+            "type": "string",
+            "title": "Source Ip",
+            "description": "Attacker source IP address"
+          },
+          "current_stage": {
+            "type": "string",
+            "title": "Current Stage",
+            "description": "Currently identified attack kill-chain stage"
+          },
+          "predicted_stage": {
+            "type": "string",
+            "title": "Predicted Stage",
+            "description": "Forecasted next kill-chain stage"
+          },
+          "probability": {
+            "type": "integer",
+            "title": "Probability",
+            "description": "Probability of transition to predicted stage (0\u2013100)"
+          },
+          "confidence": {
+            "type": "integer",
+            "title": "Confidence",
+            "description": "Model confidence score (0\u2013100)"
+          },
+          "risk_level": {
+            "type": "string",
+            "title": "Risk Level",
+            "description": "Human risk label: LOW | MEDIUM | HIGH | CRITICAL"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign",
+            "description": "Associated campaign identifier, if identified"
+          },
+          "alert_count": {
+            "type": "integer",
+            "title": "Alert Count",
+            "description": "Number of alerts attributed to this attacker"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At",
+            "description": "Forecast generation timestamp (ISO 8601)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_ip",
+          "current_stage",
+          "predicted_stage",
+          "probability",
+          "confidence",
+          "risk_level",
+          "alert_count",
+          "created_at"
+        ],
+        "title": "PredictionForecastModel",
+        "examples": [
+          {
+            "summary": "Active lateral movement prediction",
+            "value": {
+              "alert_count": 14,
+              "campaign": "APT-2026-07",
+              "confidence": 85,
+              "created_at": "2026-07-27T12:10:00Z",
+              "current_stage": "Reconnaissance",
+              "predicted_stage": "Initial Access",
+              "probability": 72,
+              "risk_level": "CRITICAL",
+              "source_ip": "192.168.1.100"
+            }
+          }
+        ]
+      },
+      "PredictionResponseModel": {
+        "properties": {
+          "source_ip": {
+            "type": "string",
+            "title": "Source Ip",
+            "description": "Attacker source IP under forecast"
+          },
+          "predicted_stage": {
+            "type": "string",
+            "title": "Predicted Stage",
+            "description": "Most probable next kill-chain stage"
+          },
+          "probability": {
+            "type": "integer",
+            "title": "Probability",
+            "description": "Transition probability (0\u2013100)"
+          },
+          "current_stage": {
+            "type": "string",
+            "title": "Current Stage",
+            "description": "Currently observed kill-chain stage"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign",
+            "description": "Associated campaign identifier, if identified"
+          },
+          "risk": {
+            "type": "number",
+            "title": "Risk",
+            "description": "Normalized confidence score (0.0\u20131.0)"
+          },
+          "time": {
+            "type": "string",
+            "title": "Time",
+            "description": "Forecast generation timestamp (ISO 8601)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_ip",
+          "predicted_stage",
+          "probability",
+          "current_stage",
+          "risk",
+          "time"
+        ],
+        "title": "PredictionResponseModel",
+        "examples": [
+          {
+            "summary": "Active lateral movement prediction",
+            "value": {
+              "current_stage": "Reconnaissance",
+              "predicted_stage": "Initial Access",
+              "probability": 72,
+              "risk": 0.85,
+              "source_ip": "192.168.1.100",
+              "time": "2026-07-27T12:10:00Z"
+            }
+          }
+        ]
+      },
+      "PredictionsListResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total count of active forecasts"
+          },
+          "live_forecasts": {
+            "items": {
+              "$ref": "#/components/schemas/PredictionResponseModel"
+            },
+            "type": "array",
+            "title": "Live Forecasts",
+            "description": "List of live attack-stage forecasts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "live_forecasts"
+        ],
+        "title": "PredictionsListResponse"
+      },
+      "ReadyResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Readiness status (e.g. ready)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "ReadyResponse"
+      },
+      "RuleActionResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Action status"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Result message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "RuleActionResponse"
+      },
+      "RulePayload": {
+        "properties": {
+          "rule": {
+            "type": "object",
+            "title": "Rule",
+            "description": "Rule definition details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule"
+        ],
+        "title": "RulePayload"
+      },
+      "SOARActionModel": {
+        "properties": {
+          "action_id": {
+            "type": "string",
+            "title": "Action Id",
+            "description": "Unique SOAR action ID"
+          },
+          "incident_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident Id",
+            "description": "Associated incident ID"
+          },
+          "action_type": {
+            "type": "string",
+            "title": "Action Type",
+            "description": "Action type (e.g. block_ip, isolate_host, notify_analyst)"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target",
+            "description": "Target IP address or hostname"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Execution status (success | failed | pending)"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode",
+            "description": "Execution mode: 'simulated' or 'live'"
+          },
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp",
+            "description": "Action execution timestamp (ISO 8601)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action_id",
+          "action_type",
+          "target",
+          "status",
+          "mode",
+          "timestamp"
+        ],
+        "title": "SOARActionModel",
+        "examples": [
+          {
+            "summary": "IP block action",
+            "value": {
+              "action_id": "soar-act-00042",
+              "action_type": "block_ip",
+              "incident_id": "inc-192.168.1.100-1785082250",
+              "mode": "simulated",
+              "status": "success",
+              "target": "192.168.1.100",
+              "timestamp": "2026-07-27T12:05:00Z"
+            }
+          }
+        ]
+      },
+      "SOARAuditResponse": {
+        "properties": {
+          "audit_log": {
+            "items": {
+              "$ref": "#/components/schemas/SOARActionModel"
+            },
+            "type": "array",
+            "title": "Audit Log",
+            "description": "Chronological list of executed SOAR actions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "audit_log"
+        ],
+        "title": "SOARAuditResponse",
+        "examples": [
+          {
+            "value": {
+              "audit_log": [
+                {
+                  "action_id": "soar-act-00042",
+                  "action_type": "block_ip",
+                  "incident_id": "inc-192.168.1.100-1785082250",
+                  "mode": "simulated",
+                  "status": "success",
+                  "target": "192.168.1.100",
+                  "timestamp": "2026-07-27T12:05:00Z"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "SOARExecutionResponse": {
+        "properties": {
+          "action_id": {
+            "type": "string",
+            "title": "Action Id",
+            "description": "Unique action ID assigned to this execution"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Execution status (success | failed)"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Human-readable result message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action_id",
+          "status",
+          "message"
+        ],
+        "title": "SOARExecutionResponse",
+        "examples": [
+          {
+            "value": {
+              "action_id": "soar-act-00043",
+              "message": "IP 192.168.1.100 blocked (simulated)",
+              "status": "success"
+            }
+          }
+        ]
+      },
+      "SOARStatusResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "SOAR engine status (online | offline)"
+          },
+          "queue_depth": {
+            "type": "integer",
+            "title": "Queue Depth",
+            "description": "Number of playbooks currently queued"
+          },
+          "workers": {
+            "type": "integer",
+            "title": "Workers",
+            "description": "Number of active playbook worker threads"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "queue_depth",
+          "workers"
+        ],
+        "title": "SOARStatusResponse",
+        "examples": [
+          {
+            "value": {
+              "queue_depth": 0,
+              "status": "online",
+              "workers": 4
+            }
+          }
+        ]
+      },
+      "StatusResponseModel": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Status (e.g. online, degraded)"
+          },
+          "total_events": {
+            "type": "integer",
+            "title": "Total Events",
+            "description": "Total events count"
+          },
+          "total_alerts": {
+            "type": "integer",
+            "title": "Total Alerts",
+            "description": "Total alerts count"
+          },
+          "critical_alerts": {
+            "type": "integer",
+            "title": "Critical Alerts",
+            "description": "Critical alerts count"
+          },
+          "high_alerts": {
+            "type": "integer",
+            "title": "High Alerts",
+            "description": "High alerts count"
+          },
+          "unique_attackers": {
+            "type": "integer",
+            "title": "Unique Attackers",
+            "description": "Unique attackers count"
+          },
+          "avg_risk_score": {
+            "type": "number",
+            "title": "Avg Risk Score",
+            "description": "Average risk score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "total_events",
+          "total_alerts",
+          "critical_alerts",
+          "high_alerts",
+          "unique_attackers",
+          "avg_risk_score"
+        ],
+        "title": "StatusResponseModel"
+      },
+      "SuppressionCreateResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Result status (success | error)"
+          },
+          "suppression_id": {
+            "type": "string",
+            "title": "Suppression Id",
+            "description": "ID of the newly created suppression entry"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Human-readable result message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "suppression_id",
+          "message"
+        ],
+        "title": "SuppressionCreateResponse",
+        "examples": [
+          {
+            "value": {
+              "message": "Suppression created.",
+              "status": "success",
+              "suppression_id": "sup-00042"
+            }
+          }
+        ]
+      },
+      "SuppressionDeleteResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Result status (success | error)"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Human-readable result message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "SuppressionDeleteResponse",
+        "examples": [
+          {
+            "value": {
+              "message": "Suppression entry sup-00042 deleted.",
+              "status": "success"
+            }
+          }
+        ]
+      },
+      "SuppressionEntryModel": {
+        "properties": {
+          "suppression_id": {
+            "type": "string",
+            "title": "Suppression Id",
+            "description": "Unique suppression entry ID"
+          },
+          "suppression_type": {
+            "type": "string",
+            "title": "Suppression Type",
+            "description": "Type of suppression (ip | rule | host)"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value",
+            "description": "Suppressed value"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id",
+            "description": "Rule scope, if applicable"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Suppression reason"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By",
+            "description": "Username that created this suppression"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At",
+            "description": "Creation timestamp (ISO 8601)"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "Expiry timestamp, null if permanent"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "description": "Whether the suppression is currently active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "suppression_id",
+          "suppression_type",
+          "value",
+          "created_by",
+          "created_at",
+          "active"
+        ],
+        "title": "SuppressionEntryModel",
+        "examples": [
+          {
+            "summary": "Active IP suppression",
+            "value": {
+              "active": true,
+              "created_at": "2026-07-27T12:00:00Z",
+              "created_by": "admin",
+              "expires_at": "2026-08-01T00:00:00Z",
+              "reason": "Internal scanner",
+              "suppression_id": "sup-00042",
+              "suppression_type": "ip",
+              "value": "192.168.100.5"
+            }
+          }
+        ]
+      },
+      "SuppressionPayload": {
+        "properties": {
+          "suppression_type": {
+            "type": "string",
+            "title": "Suppression Type",
+            "description": "Type of suppression: ip | rule | host"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value",
+            "description": "Value to suppress (IP address, rule ID, or hostname)"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id",
+            "description": "Optional rule ID to scope suppression to a specific rule"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Reason for suppression (audit trail)",
+            "default": ""
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "Optional expiry timestamp (ISO 8601). Null = permanent."
+          }
+        },
+        "type": "object",
+        "required": [
+          "suppression_type",
+          "value"
+        ],
+        "title": "SuppressionPayload",
+        "examples": [
+          {
+            "summary": "Suppress a known-safe scanner IP",
+            "value": {
+              "expires_at": "2026-08-01T00:00:00Z",
+              "reason": "Internal vulnerability scanner \u2014 authorized traffic",
+              "suppression_type": "ip",
+              "value": "192.168.100.5"
+            }
+          },
+          {
+            "summary": "Suppress a noisy rule permanently",
+            "value": {
+              "reason": "High false-positive rate in this environment",
+              "rule_id": "2027758",
+              "suppression_type": "rule",
+              "value": "ET INFO DNS Non-Routable Space lookup"
+            }
+          }
+        ]
+      },
+      "TargetResponseModel": {
+        "properties": {
+          "affected_host": {
+            "type": "string",
+            "title": "Affected Host",
+            "description": "Target hostname or IP"
+          },
+          "alert_count": {
+            "type": "integer",
+            "title": "Alert Count",
+            "description": "Number of alerts targeting this host"
+          },
+          "max_risk": {
+            "type": "number",
+            "title": "Max Risk",
+            "description": "Highest risk score associated with this host"
+          }
+        },
+        "type": "object",
+        "required": [
+          "affected_host",
+          "alert_count",
+          "max_risk"
+        ],
+        "title": "TargetResponseModel"
+      },
+      "TargetsListResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total count of targets"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/TargetResponseModel"
+            },
+            "type": "array",
+            "title": "Targets",
+            "description": "List of top targets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "targets"
+        ],
+        "title": "TargetsListResponse"
+      },
+      "TestPayload": {
+        "properties": {
+          "rule": {
+            "type": "object",
+            "title": "Rule",
+            "description": "Rule to test"
+          },
+          "event": {
+            "type": "object",
+            "title": "Event",
+            "description": "Sample event payload to test against"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule",
+          "event"
+        ],
+        "title": "TestPayload"
+      },
+      "ThreatIngestResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Ingestion status (e.g. queued)"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Message details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "ThreatIngestResponse"
+      },
+      "ThreatStatusResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Threat engine status"
+          },
+          "rules_loaded": {
+            "type": "integer",
+            "title": "Rules Loaded",
+            "description": "Total rule pack rules loaded"
+          },
+          "uptime_seconds": {
+            "type": "number",
+            "title": "Uptime Seconds",
+            "description": "Threat engine uptime in seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "rules_loaded",
+          "uptime_seconds"
+        ],
+        "title": "ThreatStatusResponse"
+      },
+      "TimelineListResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total count of timeline entries"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineResponseModel"
+            },
+            "type": "array",
+            "title": "Timeline",
+            "description": "Chronological list of events and alerts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "timeline"
+        ],
+        "title": "TimelineListResponse"
+      },
+      "TimelineResponseModel": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "Entry type: 'alert' (detection) or 'event' (raw telemetry)"
+          },
+          "ts": {
+            "type": "string",
+            "title": "Ts",
+            "description": "Event timestamp (ISO 8601)"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "Human-readable description of the event"
+          },
+          "source_ip": {
+            "type": "string",
+            "title": "Source Ip",
+            "description": "Source IP associated with this event"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity",
+            "description": "Severity classification (critical | high | medium | low | informational)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "ts",
+          "label",
+          "source_ip",
+          "severity"
+        ],
+        "title": "TimelineResponseModel",
+        "examples": [
+          {
+            "summary": "Timeline alert entry",
+            "value": {
+              "kind": "alert",
+              "label": "ET MALWARE Meterpreter Reverse Shell",
+              "severity": "critical",
+              "source_ip": "192.168.1.100",
+              "ts": "2026-07-27T12:05:00Z"
+            }
+          }
+        ]
+      },
+      "TokenResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token",
+            "description": "JWT access token"
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "description": "Token type (e.g. bearer)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "token_type"
+        ],
+        "title": "TokenResponse"
+      },
+      "UserResponseModel": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "Unique username"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "User role"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "User email address"
+          },
+          "last_login": {
+            "type": "string",
+            "title": "Last Login",
+            "description": "Timestamp of last login"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "role",
+          "email",
+          "last_login"
+        ],
+        "title": "UserResponseModel"
+      },
+      "UsersListResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total count of users"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/UserResponseModel"
+            },
+            "type": "array",
+            "title": "Users",
+            "description": "List of users"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "users"
+        ],
+        "title": "UsersListResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      },
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

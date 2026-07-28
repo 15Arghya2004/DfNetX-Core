@@ -42,25 +42,29 @@ class OnlineLearningWorker(threading.Thread):
                         self.validation_cache.append({
                             "x_vec": task["x_vec"],
                             "y_category": task.get("y_category"),
-                            "y_risk": task.get("y_risk")
+                            "y_risk": task.get("y_risk"),
+                            "current_stage": task.get("current_stage"),
+                            "next_stage": task.get("next_stage")
                         })
-                        if len(self.validation_cache) > 50:
+                        if len(self.validation_cache) > 200:
                             self.validation_cache.pop(0)
 
                         candidate_state = deserialize_model(serialize_model(state))
+                        bias_only = len(self.validation_cache) < 10
                         updated_candidate = self.trainer.train_step(
                             model_state=candidate_state,
                             x_vec=task["x_vec"],
                             y_category=task.get("y_category"),
                             y_risk=task.get("y_risk"),
                             current_stage=task.get("current_stage"),
-                            next_stage=task.get("next_stage")
+                            next_stage=task.get("next_stage"),
+                            bias_only=bias_only
                         )
                         self.tracker.record_training_step()
 
                         metrics = ModelEvaluator.evaluate_model(updated_candidate, self.validation_cache)
                         is_valid = True
-                        if metrics.get("accuracy", 1.0) < 0.70 or metrics.get("risk_rmse", 0.0) > 25.0:
+                        if metrics.get("accuracy", 1.0) < 0.80 or metrics.get("risk_rmse", 0.0) > 15.0:
                             is_valid = False
 
                         if is_valid:

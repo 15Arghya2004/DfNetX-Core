@@ -1,0 +1,62 @@
+[
+  {
+    "attack_id": "SKB-IMPACT-001",
+    "attack_name": "Data Encrypted for Impact (Ransomware)",
+    "mitre_technique": "T1486",
+    "mitre_tactic": "Impact",
+    "description": "Adversary encrypts data on target systems to deny access to files, disrupt operations, and extort ransom payment. Ransomware is the terminal stage of financially motivated attack campaigns and can cause severe operational disruption.",
+    "severity": "critical",
+    "indicators": [
+      "Mass file rename with unknown extension appended to all files",
+      "High disk I/O with encryption patterns across multiple directories",
+      "Ransom note files (README.txt, DECRYPT_INSTRUCTIONS.html) created",
+      "Shadow copy deletion via vssadmin or wmic",
+      "Volume Shadow Copy Service (VSS) deletion events",
+      "Backup deletion or overwrite commands",
+      "Rapid successive open/encrypt/close file system operations"
+    ],
+    "detection_logic": "Alert on bulk file rename operations affecting more than 100 files within 1 minute. Detect VSS deletion commands (vssadmin delete shadows). Monitor for ransom note file creation (README, DECRYPT, RESTORE). Detect backup deletion commands. Alert on high disk encryption I/O via EDR behavioral engine. Use honeypot files (canary files) to trigger immediate alert.",
+    "recommended_actions": [
+      "Isolate all affected hosts immediately — shut off network access",
+      "Do NOT pay ransom — engage IR team and law enforcement",
+      "Activate disaster recovery and business continuity procedures",
+      "Preserve unencrypted backups immediately — verify their integrity",
+      "Notify legal, executive leadership, and law enforcement immediately"
+    ],
+    "response_playbook": {
+      "name": "Ransomware Response Playbook",
+      "steps": [
+        "1. IMMEDIATE: Isolate all affected hosts — unplug network cables if needed",
+        "2. Do NOT power off hosts — preserve volatile forensic memory",
+        "3. Identify ransomware family from ransom note and IOCs",
+        "4. Determine the infection vector from IR investigation",
+        "5. Activate business continuity plan and disaster recovery",
+        "6. Verify integrity of all offline and cloud backups",
+        "7. Notify law enforcement (FBI, INTERPOL) and relevant CERTs",
+        "8. Notify affected customers if PII was involved",
+        "9. Do not pay ransom without legal and executive sign-off",
+        "10. Rebuild affected systems from known-good backups",
+        "11. Patch exploited vulnerabilities before reconnecting systems",
+        "12. Conduct root cause analysis and publish post-incident report"
+      ]
+    },
+    "related_techniques": ["T1561", "T1490", "T1489"],
+    "next_likely_techniques": [],
+    "next_likely_stages": [],
+    "references": [
+      "https://attack.mitre.org/techniques/T1486/",
+      "https://www.cisa.gov/stopransomware",
+      "https://www.nomoreransom.org/",
+      "https://www.ic3.gov/"
+    ],
+    "category": "Ransomware",
+    "tags": ["ransomware", "encryption", "impact", "critical", "recovery", "extortion"],
+    "future_extension_metadata": {
+      "sigma_rule_ids": [],
+      "yara_rule_ids": [],
+      "cve_ids": [],
+      "threat_actor_associations": ["Conti Group", "REvil", "LockBit", "Cl0p"],
+      "malware_family_associations": ["LockBit", "REvil", "Conti", "ALPHV/BlackCat"]
+    }
+  }
+]

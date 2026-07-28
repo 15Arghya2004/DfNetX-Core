@@ -19,6 +19,10 @@ class PredictionEngine:
         """Analyze an incoming alert and generate a prediction forecast."""
         return self.service.ingest_alert(alert)
 
+    def analyze_incident(self, incident: dict) -> dict:
+        """Analyze a correlated incident to boost confidence and enrich prediction trace."""
+        return self.service.ingest_incident(incident)
+
     def get_live_forecasts(self) -> list:
         """Return forecasts for active attack paths. Empty list if none."""
         return self.store.get_live()

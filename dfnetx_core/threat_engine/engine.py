@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 logger = logging.getLogger("dfnetx.threat_engine")
 
 from dfnetx_core.threat_engine.rdf_runtime.rdf_loader import RDFLoader
-from dfnetx_core.threat_engine.rdf_runtime.rdf_registry import RDFRegistry
+from dfnetx_core.threat_engine.rules.registry import CRSRegistry as RDFRegistry
 from dfnetx_core.threat_engine.rdf_runtime.rdf_executor import RDFExecutor
 from dfnetx_core.threat_engine.rdf_runtime.rdf_cache import RDFRuleCache
 from dfnetx_core.threat_engine.rdf_runtime.rdf_hot_reload import RDFHotReloader
@@ -86,8 +86,8 @@ class DfNetXThreatEngine:
         self.timeline_builder = TimelineBuilder()
         self.action_builder = SOARActionBuilder()
         
-        from dfnetx_core.response_engine.soar import SOAREngine
-        self.soar_engine = SOAREngine()
+        from dfnetx_core.response_engine.soar_engine import get_soar_engine
+        self.soar_engine = get_soar_engine()
         self.dispatcher = ResponseDispatcher(response_engine=self.soar_engine)
         
         self.context_manager = ContextManager()
@@ -112,39 +112,112 @@ class DfNetXThreatEngine:
 
     def process_scef_event(self, raw_event: dict) -> list:
         """Process a raw event by normalizing it first, then running through the full pipeline."""
+        import time
+        from dfnetx_core.normalization.validator import TelemetryValidator
+        from dfnetx_core.storage.event_store import get_event_store
+
+        start_total = time.perf_counter()
+        db = get_event_store()
+
         if self.metrics_engine:
             self.metrics_engine.inc_events()
 
+        # Extract connector identifier
+        conn_val = raw_event.get("connector") or raw_event.get("source_type")
+        if isinstance(conn_val, str) and conn_val:
+            connector = conn_val
+        elif "rule" in raw_event and isinstance(raw_event["rule"], dict):
+            connector = "wazuh"
+        elif "event_type" in raw_event and ("src_ip" in raw_event or "source" in raw_event or "http" in raw_event or "proto" in raw_event or "alert" in raw_event):
+            connector = "suricata"
+        else:
+            connector = "generic"
+
+        # Update collector health heartbeat
+        if db:
+            db.update_collector_health(
+                connector=connector,
+                status="connected",
+                events_per_sec=1.0,  # default active rate
+                dropped_count=0,
+                queue_delay=0.0
+            )
+
+        # 1. Persist untouched Raw Event (First step of pipeline)
+        if db:
+            db.store_event(raw_event, source=connector)
+
+        # 2. Inbound schema validation
+        is_valid, validation_errors = TelemetryValidator.validate_event(raw_event)
+        if not is_valid:
+            if db:
+                db.store_invalid_event(validation_errors, connector, raw_event, "Validation check failed")
+                db.store_audit_log("threat_engine", "validation_failed", "error", f"Rejected malformed event from {connector}: {validation_errors}")
+            return []
+
+        # 3. Canonical Normalization
         normalized_event = self.normalizer.normalize(raw_event)
         if self.metrics_engine:
             self.metrics_engine.inc_normalized()
 
         if isinstance(normalized_event, dict):
-          scef_event = normalized_event.get("event", normalized_event)
+            scef_event = normalized_event.get("event", normalized_event)
         else:
-          scef_event = normalized_event.dict_exclude_none()        
-        # Threat Intelligence Enrichment
+            scef_event = normalized_event.dict_exclude_none()
+
+        event_id = scef_event.get("event_id") or raw_event.get("event_id") or raw_event.get("id") or raw_event.get("event_hash")
+
+        # 4. Store Normalized Event
+        if db and event_id:
+            db.store_normalized_event(
+                event_id=event_id,
+                timestamp=scef_event.get("timestamp"),
+                event_type=scef_event.get("event_type"),
+                severity=scef_event.get("severity"),
+                src_ip=scef_event.get("source", {}).get("ip"),
+                dest_ip=scef_event.get("destination", {}).get("ip"),
+                payload=scef_event
+            )
+
+        # 5. Threat Intelligence Enrichment
         scef_event = self.ti_enricher.enrich_event(scef_event)
+
         if self.metrics_engine:
             self.metrics_engine.inc_enrichments()
         
         matched_alerts = []
         rules = self.registry.get_all_rules()
-        signature_matched = False
 
+        signature_matched = False
         event_copy = self.crisis_controller.apply_overrides_to_event(scef_event)
 
-        # 1. Signature rule pass
+        # 6. Rule Evaluation Pass
         for rule in rules:
-            start_time = time.perf_counter()
+            rule_id = rule.get("rule_id") or rule.get("metadata", {}).get("id")
+            rule_name = rule.get("rule_name") or rule.get("metadata", {}).get("name") or "Unknown"
+
+            start_rule = time.perf_counter()
             triggered, matched_events = self.executor.execute_rule(event_copy, rule)
-            exec_time_ms = (time.perf_counter() - start_time) * 1000.0
+            rule_latency = (time.perf_counter() - start_rule) * 1000.0
+
+            # Log every rule evaluation to the Threat Detection Store
+            if db:
+                db.store_threat_detection(
+                    rule_id=str(rule_id),
+                    rule_name=rule_name,
+                    triggered=triggered,
+                    matched_fields=[c.get("field") for c in rule.get("conditions", {}).get("all", []) + rule.get("conditions", {}).get("any", []) if c.get("field")],
+                    matched_conditions=[c.get("operator") for c in rule.get("conditions", {}).get("all", []) + rule.get("conditions", {}).get("any", []) if c.get("operator")],
+                    execution_time_ms=rule_latency,
+                    reason="Matched rules conditions criteria" if triggered else "Conditions not met",
+                    event_id=event_id
+                )
 
             if triggered:
                 signature_matched = True
                 alert = self._build_alert(rule, event_copy, matched_events)
-                
-                # Check alert suppression
+
+                # Check suppression
                 is_suppressed, reason = self.suppression_engine.should_suppress(alert)
                 if is_suppressed:
                     alert["_suppressed"] = True
@@ -158,36 +231,19 @@ class DfNetXThreatEngine:
 
                 matched_alerts.append(alert)
 
-                rule_id = rule.get("rule_id") or rule.get("metadata", {}).get("id")
-                if self.metrics_engine:
-                    try:
-                        self.metrics_engine.record_metric_event(
-                            metric_name="rule_execution_time",
-                            value=exec_time_ms,
-                            labels={"rule_id": str(rule_id), "triggered": str(triggered)}
-                        )
-                    except Exception as e:
-                        logger.error("Metrics error for rule %s: %s", rule_id, e)
-
-        # 2. Anomaly fallback pass (only if no signature matched)
+        # 7. Anomaly fallback rules pass
         if not signature_matched:
             behavioral_rules = self.cache.get_behavioral_rules()
             for r in behavioral_rules:
                 val = self.behavioral_detector.evaluate_rule(event_copy, r)
                 if val:
                     alert = self._build_alert(r, event_copy, [event_copy], is_anomaly=True)
-                    
                     is_suppressed, reason = self.suppression_engine.should_suppress(alert)
                     if is_suppressed:
                         alert["_suppressed"] = True
                         alert["_suppression_reason"] = reason
-                        if self.metrics_engine:
-                            self.metrics_engine.inc_suppressed()
                     else:
                         self.dispatcher.dispatch_alert(alert, r)
-                        if self.metrics_engine:
-                            self.metrics_engine.inc_alerts()
-
                     matched_alerts.append(alert)
                     signature_matched = True
                     break
@@ -196,19 +252,24 @@ class DfNetXThreatEngine:
                 anomaly_rule = self.anomaly_detector.detect_anomaly(event_copy)
                 if anomaly_rule:
                     alert = self._build_alert(anomaly_rule, event_copy, [event_copy], is_anomaly=True)
-                    
                     is_suppressed, reason = self.suppression_engine.should_suppress(alert)
                     if is_suppressed:
                         alert["_suppressed"] = True
                         alert["_suppression_reason"] = reason
-                        if self.metrics_engine:
-                            self.metrics_engine.inc_suppressed()
                     else:
                         self.dispatcher.dispatch_alert(alert, anomaly_rule)
-                        if self.metrics_engine:
-                            self.metrics_engine.inc_alerts()
-
                     matched_alerts.append(alert)
+
+        # Log pipeline audit summary
+        latency_total = (time.perf_counter() - start_total) * 1000.0
+        if db:
+            db.store_audit_log(
+                module="threat_engine",
+                event="event_processed",
+                status="success",
+                message=f"Event {event_id} processed through threat pipeline. Matched alerts: {len(matched_alerts)}",
+                execution_time_ms=latency_total
+            )
 
         return matched_alerts
 
@@ -216,16 +277,111 @@ class DfNetXThreatEngine:
         rule_id = rule.get("rule_id") or rule.get("metadata", {}).get("id") or str(uuid.uuid4())
         rule_name = rule.get("rule_name") or rule.get("metadata", {}).get("name") or "Unknown Event Anomaly"
 
-        dest_ip = trigger_event.get("destination", {}).get("ip")
-        src_ip = trigger_event.get("source", {}).get("ip")
-        hostname = trigger_event.get("host", {}).get("hostname") or dest_ip or src_ip or "Unknown"
-        username = trigger_event.get("user", {}).get("name", "N/A")
+        dest_ip = (
+            trigger_event.get("destination", {}).get("ip")
+            or trigger_event.get("dest_ip")
+            or trigger_event.get("destination_ip")
+        )
+        src_ip = (
+            trigger_event.get("source", {}).get("ip")
+            or trigger_event.get("src_ip")
+            or trigger_event.get("source_ip")
+        )
+        hostname = (
+            trigger_event.get("destination", {}).get("hostname")
+            or trigger_event.get("destination", {}).get("ip")
+            or trigger_event.get("source", {}).get("hostname")
+            or trigger_event.get("source", {}).get("ip")
+            or trigger_event.get("host", {}).get("hostname")
+            or trigger_event.get("host", {}).get("ip")
+            or trigger_event.get("hostname")
+            or dest_ip
+            or src_ip
+            or "Unknown"
+        )
+        username = (
+            (trigger_event.get("user") if isinstance(trigger_event.get("user"), str) else None)
+            or (trigger_event.get("user", {}).get("name") if isinstance(trigger_event.get("user"), dict) else None)
+            or trigger_event.get("username")
+            or trigger_event.get("user", {}).get("id")
+            or "N/A"
+        )
+
+        process_name = (
+            trigger_event.get("process", {}).get("name")
+            or trigger_event.get("process_name")
+            or trigger_event.get("process")
+            or trigger_event.get("process", {}).get("command_line")
+        )
+
+        # Get ML engine and predict
+        ml_risk = None
+        ml_conf = None
+        ml_explain = {}
+        num_historical_samples = 0
+        try:
+            from dfnetx_core.ml_engine.engine import get_ml_engine
+            from dfnetx_core.normalization.schema import CanonicalEvent
+            from dfnetx_core.ml_engine.explainability import ExplainabilityEngine
+            import numpy as np
+
+            ml_engine = get_ml_engine()
+            
+            # Map trigger_event dict to CanonicalEvent schema
+            event_obj = CanonicalEvent(
+                event_id=f"evt-{int(time.time() * 1000)}",
+                timestamp=trigger_event.get("timestamp") or datetime.now(timezone.utc).isoformat(),
+                event_type=rule_name,
+                severity=rule.get("severity", "medium"),
+                source={"ip": src_ip},
+                destination={"ip": dest_ip},
+                raw_event=trigger_event
+            )
+            history = ml_engine.feature_store.get_entity_features(src_ip or "unknown")
+            num_historical_samples = history.get("historical_alert_count", 0)
+            
+            # Predict
+            start_infer = time.perf_counter()
+            ml_res = ml_engine.inference_engine.predict_event(event_obj, history)
+            latency_ms = (time.perf_counter() - start_infer) * 1000.0
+            
+            ml_risk = ml_res.get("risk_score")
+            ml_conf = ml_res.get("confidence")
+            
+            # Run explainability
+            state = ml_engine.manager.get_active_model()
+            if state:
+                classifier = state.get("threat_classifier")
+                weights = classifier.weights if classifier else np.zeros((1, 118))
+                feature_names = ml_engine.inference_engine.pipeline.feature_names
+                x_vec = np.array(ml_res.get("x_vec", [0.0]*118), dtype=np.float32)
+                
+                # Check target index
+                predicted_class = ml_res.get("threat_category", "unknown")
+                class_idx = classifier.class_to_idx.get(predicted_class, 0) if classifier else 0
+                class_weights = weights[class_idx] if class_idx < len(weights) else weights[0]
+                
+                ml_explain = ExplainabilityEngine.generate_full_explanation(
+                    x_vec=x_vec,
+                    weights=class_weights,
+                    feature_names=feature_names,
+                    model_version=ml_engine.manager.get_active_version() or "v1.0.0",
+                    latency_ms=latency_ms,
+                    predicted_class=predicted_class,
+                    probability=ml_res.get("confidence", 0.5),
+                    confidence=ml_res.get("confidence", 0.5)
+                )
+                ml_explain["inference_timestamp"] = datetime.now(timezone.utc).isoformat()
+        except Exception as e:
+            logger.error(f"[ThreatEngine] ML inference failed in pre-alert pipeline: {e}")
 
         crisis_state = self.crisis_controller.get_state()
         context = self.asset_context.build_context(trigger_event, crisis_state)
         prog_score = self.attack_chain_engine.get_progression_score(triggering_events)
         base_risk, confidence_score, severity = self.risk_calculator.calculate_risk(
-            rule, context, trigger_event, prog_score
+            rule, context, trigger_event, prog_score,
+            ml_risk=ml_risk, ml_conf=ml_conf,
+            num_historical_samples=num_historical_samples
         )
 
         mitre_stage = "Discovery"
@@ -297,6 +453,9 @@ class DfNetXThreatEngine:
             or [{"step": 1, "action": "Investigate source event logs for further indications of compromise."}]
         )
 
+        source_type_val = trigger_event.get("source_type") or trigger_event.get("connector") or "generic"
+        origin_val = trigger_event.get("origin") or trigger_event.get("generic_origin") or (trigger_event.get("raw_event", {}).get("origin") if isinstance(trigger_event.get("raw_event"), dict) else "system_log")
+
         return {
             "alert_id":         f"alert-{int(time.time() * 1000)}",
             "timestamp":        datetime.now(timezone.utc).isoformat(),
@@ -308,9 +467,23 @@ class DfNetXThreatEngine:
             "affected_host":    hostname,
             "user":             username,
             "source_ip":        src_ip or "unknown",
+            "source_type":      source_type_val,
+            "origin":           origin_val,
+            "generic_origin":   origin_val,
             "attack_story":     story,
             "recommendations":  recommendations,
             "mitre_enrichment": mitre_enrichments,
+            "explainability":   ml_explain,
+            "ml_predictions":   {
+                "threat_category": ml_explain.get("prediction", {}).get("predicted_class", "unknown"),
+                "risk_score":      float(risk_score),
+                "confidence":      float(confidence_score) / 100.0,
+                "mitre_mapping":   mitre_enrichments,
+                "predicted_next_stage": "Unknown",
+                "prediction_reason": ml_explain.get("analyst_explanation", {}).get("summary", "")
+            },
+            "threat_category": category_name,
+            "process_name": process_name
         }
 
     def get_status(self) -> dict:

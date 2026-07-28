@@ -1,0 +1,18 @@
+# 10_c2.rules - Command and Control (C2) General Detection Rules
+# Custom rules for DNS, HTTP, HTTPS beacons and callback patterns
+
+alert dns any any -> any any (msg:"C2 DNS Beaconing Indicators"; flow:to_server; threshold:type threshold, track by_src, count 100, seconds 60; classtype:trojan-activity; priority:1; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity high, confidence high, deployment gateway, attack_target multi, mitre_tactic Command_and_Control, mitre_technique T1071; sid:2109000; rev:1;)
+
+alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"C2 HTTP Beaconing Activity (admin/gate.php)"; flow:established,to_server; http.uri; content:"admin/gate.php"; nocase; threshold:type threshold, track by_src, count 30, seconds 60; classtype:trojan-activity; priority:1; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity high, confidence high, deployment gateway, attack_target multi, mitre_tactic Command_and_Control, mitre_technique T1071; sid:2109001; rev:1;)
+
+alert tls $HOME_NET any -> $EXTERNAL_NET any (msg:"C2 HTTPS Beaconing Indicators (TLS Metadata)"; flow:established,to_server; tls.sni; content:"c2server.com"; nocase; classtype:trojan-activity; priority:1; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity high, confidence high, deployment gateway, attack_target multi, mitre_tactic Command_and_Control, mitre_technique T1071; sid:2109002; rev:1;)
+
+alert tcp $HOME_NET any -> $EXTERNAL_NET any (msg:"C2 Reverse TCP Callback Payload Detected"; flow:established,to_server; content:"c2_callback"; nocase; classtype:trojan-activity; priority:1; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity high, confidence high, deployment gateway, attack_target multi, mitre_tactic Command_and_Control, mitre_technique T1043; sid:2109003; rev:1;)
+
+alert tcp $HOME_NET any -> $EXTERNAL_NET [8080,8888,9001,9002] (msg:"C2 Active Port Connection Attempt"; flow:to_server; threshold:type limit, track by_src, count 1, seconds 300; classtype:trojan-activity; priority:1; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity high, confidence high, deployment gateway, attack_target multi, mitre_tactic Command_and_Control, mitre_technique T1043; sid:2109004; rev:1;)
+
+alert tcp $HOME_NET any -> $EXTERNAL_NET any (msg:"C2 Periodic Beaconing Connection detected"; flow:established,to_server; threshold:type limit, track by_src, count 2, seconds 60; classtype:trojan-activity; priority:1; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity high, confidence high, deployment gateway, attack_target multi, mitre_tactic Command_and_Control, mitre_technique T1071; sid:2109005; rev:1;)
+
+alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"C2 Encoded User-Agent Header Attempt"; flow:established,to_server; http.user_agent; pcre:"/^[a-zA-Z0-9+\/]{40,}=*$/"; classtype:trojan-activity; priority:1; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity high, confidence high, deployment gateway, attack_target multi, mitre_tactic Command_and_Control, mitre_technique T1071; sid:2109006; rev:1;)
+
+alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"C2 Suspicious Parameter Callback Patterns"; flow:established,to_server; http.uri; pcre:"/\?(?:cmd|exec|run|shell|data)=[a-zA-Z0-9+\/]{20,}/i"; classtype:trojan-activity; priority:1; metadata:created_at 2026-07-24, updated_at 2026-07-24, severity high, confidence high, deployment gateway, attack_target multi, mitre_tactic Command_and_Control, mitre_technique T1071; sid:2109007; rev:1;)

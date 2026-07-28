@@ -5,21 +5,39 @@ from datetime import datetime
 logger = logging.getLogger("dfnetx.investigation.pdf_exporter")
 
 class PDFExporter:
-    def export(self, payload: dict, output_path: str) -> str:
+    def export(self, payload: dict, output_path: str, report_type: str = "technical") -> str:
         """
         Generates a valid, multi-page PDF report using pure Python byte assembly.
         No external reportlab or weasyprint required.
         """
         try:
+            from dfnetx_core.investigation_engine.reporting.narrative_generator import NarrativeGenerator
+            narrative = NarrativeGenerator().generate(payload)
+            
             # 1. Gather text content to print
             text_lines = []
-            self._add_header_info(payload, text_lines)
-            self._add_executive_summary(payload, text_lines)
-            self._add_attack_timeline(payload, text_lines)
-            self._add_attack_chain(payload, text_lines)
-            self._add_mitre_mapping(payload, text_lines)
-            self._add_layer_trace(payload, text_lines)
-            self._add_recommendations(payload, text_lines)
+            self._add_cover_page(narrative, text_lines)
+            self._add_executive_summary(narrative, text_lines)
+            
+            if report_type == "technical":
+                self._add_incident_overview(narrative, text_lines)
+                self._add_attack_narrative(narrative, text_lines)
+                self._add_timeline(narrative, text_lines)
+                self._add_evidence(narrative, text_lines)
+                self._add_root_cause(narrative, text_lines)
+                self._add_asset_info(narrative, text_lines)
+                self._add_mitre_mapping(narrative, text_lines)
+                self._add_iocs(narrative, text_lines)
+                self._add_correlation_explanation(narrative, text_lines)
+                self._add_prediction_explanation(narrative, text_lines)
+                self._add_threat_forecast(narrative, text_lines)
+                self._add_risk_assessment(narrative, text_lines)
+                
+            self._add_soar_recommendations(narrative, text_lines)
+            self._add_conclusion(narrative, text_lines)
+            
+            if report_type == "technical":
+                self._add_appendix(narrative, text_lines)
 
             # 2. Paginate text lines (A4 has ~50 lines per page with 15pt spacing)
             lines_per_page = 45
@@ -35,14 +53,14 @@ class PDFExporter:
                 pages_data.append(current_page)
 
             # 3. Assemble PDF byte stream objects
-            pdf_bytes = self._assemble_pdf_bytes(payload.get("incident_id"), pages_data)
+            pdf_bytes = self._assemble_pdf_bytes(payload.get("incident_id", "report"), pages_data)
 
             # 4. Save file
             os.makedirs(os.path.dirname(output_path), exist_ok=True)
             with open(output_path, "wb") as f:
                 f.write(pdf_bytes)
 
-            logger.info(f"[PDFExporter] Successfully exported PDF report to {output_path}")
+            logger.info(f"[PDFExporter] Successfully exported {report_type} PDF report to {output_path}")
             return output_path
         except Exception as e:
             logger.error(f"[PDFExporter] Failed to compile PDF: {e}")
@@ -63,84 +81,106 @@ class PDFExporter:
                 wrapped.append(curr)
         return wrapped
 
-    def _add_header_info(self, payload: dict, lines: list):
-        lines.append(("DFNETX CASE INTELLIGENCE REPORT", True))
+    def _add_section_title(self, title: str, lines: list):
+        lines.append(("", False))
+        lines.append((title, True))
+        lines.append(("-" * len(title), False))
+
+    def _add_dict(self, d: dict, lines: list):
+        for k, v in d.items():
+            k_fmt = str(k).replace("_", " ").title()
+            val_str = str(v)
+            if isinstance(v, list):
+                val_str = ", ".join([str(x) for x in v])
+            
+            line_str = f"{k_fmt.ljust(25)} : {val_str}"
+            for wrapped in self._wrap_text(line_str):
+                lines.append((wrapped, False))
+        lines.append(("", False))
+
+    def _add_cover_page(self, narrative: dict, lines: list):
+        lines.append(("DFNETX INCIDENT DOSSIER", True))
         lines.append(("===================================", False))
-        lines.append((f"Incident ID      : {payload.get('incident_id')}", False))
-        lines.append((f"Severity         : {payload.get('severity', 'LOW').upper()}", False))
-        lines.append((f"Source IP        : {payload.get('source_ip')}", False))
-        lines.append((f"Target Host      : {payload.get('destination_host', 'unknown')}", False))
-        lines.append((f"Case Status      : {payload.get('case_status', 'OPEN')}", False))
-        lines.append((f"Assigned Analyst : {payload.get('assigned_analyst')}", False))
-        lines.append(("", False))
+        self._add_dict(narrative.get("cover_page", {}), lines)
 
-    def _add_executive_summary(self, payload: dict, lines: list):
-        from dfnetx_core.investigation_engine.reporting.executive_summary import ExecutiveSummaryFormatter
-        summary_text = ExecutiveSummaryFormatter().format(payload)
-        lines.append(("EXECUTIVE BRIEF SUMMARY", True))
-        lines.append(("-----------------------", False))
-        for wrapped_line in self._wrap_text(summary_text):
-            lines.append((wrapped_line, False))
-        lines.append(("", False))
+    def _add_executive_summary(self, narrative: dict, lines: list):
+        self._add_section_title("EXECUTIVE SUMMARY", lines)
+        for wrapped in self._wrap_text(narrative.get("executive_summary", "")):
+            lines.append((wrapped, False))
 
-    def _add_attack_timeline(self, payload: dict, lines: list):
-        lines.append(("CHRONOLOGICAL ATTACK TIMELINE", True))
-        lines.append(("------------------------------", False))
-        timeline = payload.get("timeline", [])
-        if not timeline:
-            lines.append(("* No alerts mapped on timeline *", False))
-        else:
-            for ev in timeline:
-                line_str = f"[{ev.get('time_display')}] {ev.get('rule_name')} (Risk: {ev.get('risk_score')}/100) -> Action: {ev.get('response_action')}"
-                for wrapped in self._wrap_text(line_str):
-                    lines.append((wrapped, False))
-        lines.append(("", False))
+    def _add_incident_overview(self, narrative: dict, lines: list):
+        self._add_section_title("INCIDENT OVERVIEW", lines)
+        self._add_dict(narrative.get("incident_overview", {}), lines)
 
-    def _add_attack_chain(self, payload: dict, lines: list):
-        lines.append(("RECONSTRUCTED ATTACK CHAIN", True))
-        lines.append(("---------------------------", False))
-        chain = payload.get("attack_chain", {})
-        graph = chain.get("graph_text", "N/A")
-        lines.append((graph, False))
-        lines.append(("", False))
+    def _add_attack_narrative(self, narrative: dict, lines: list):
+        self._add_section_title("ATTACK NARRATIVE", lines)
+        for wrapped in self._wrap_text(narrative.get("attack_narrative", "")):
+            lines.append((wrapped, False))
 
-    def _add_mitre_mapping(self, payload: dict, lines: list):
-        lines.append(("MITRE ATT&CK MATRIX MAPPING", True))
-        lines.append(("----------------------------", False))
-        mitre = payload.get("mitre_mapping", {})
-        lines.append((f"Matrix Coverage : {mitre.get('matrix_coverage_percentage', 0)}%", False))
-        lines.append((f"Observed Tactics: {', '.join(mitre.get('mapped_stages', []))}", False))
-        lines.append((f"Technique Codes : {', '.join(mitre.get('mapped_techniques', []))}", False))
-        lines.append(("", False))
+    def _add_timeline(self, narrative: dict, lines: list):
+        self._add_section_title("TIMELINE", lines)
+        for entry in narrative.get("timeline", []):
+            line_str = f"[{entry.get('time_display', 'unknown')}] {entry.get('rule_name', 'Event')}"
+            lines.append((line_str, False))
 
-    def _add_layer_trace(self, payload: dict, lines: list):
-        from dfnetx_core.investigation_engine.reporting.layer_trace_report import LayerTraceReportFormatter
-        traces = LayerTraceReportFormatter().format(payload.get("layer_trace", {}))
-        
-        lines.append(("THREAT ENGINE PIPELINE LAYER TRACEABILITY", True))
-        lines.append(("-----------------------------------------", False))
-        
-        layers = ["detection", "correlation", "context", "campaign", "prediction", "response"]
-        for layer in layers:
-            content = traces.get(layer, "")
-            lines.append((f"-> {layer.upper()} LAYER", True))
-            for line in content.split("\n"):
-                if line.startswith("- ") or line.startswith("**"):
-                    clean = line.replace("**", "").replace("- ", "  * ")
-                    for wrapped in self._wrap_text(clean):
-                        lines.append((wrapped, False))
-            lines.append(("", False))
+    def _add_evidence(self, narrative: dict, lines: list):
+        self._add_section_title("EVIDENCE", lines)
+        for ev in narrative.get("evidence", []):
+            line_str = f"EVID: {ev.get('evidence_id')} | Source: {ev.get('source_connector')} | Rule: {ev.get('rule')}"
+            for wrapped in self._wrap_text(line_str):
+                lines.append((wrapped, False))
 
-    def _add_recommendations(self, payload: dict, lines: list):
-        from dfnetx_core.investigation_engine.reporting.recommendation_report import RecommendationReportFormatter
-        recommends = RecommendationReportFormatter().format(payload.get("response_findings", {}))
-        lines.append(("CONTAINMENT PLAYBOOKS & REMEDIATION", True))
-        lines.append(("-----------------------------------", False))
-        for line in recommends.split("\n"):
-            clean = line.replace("###", "").replace("####", "").replace("- **", "").replace("**", "")
-            if clean.strip():
-                for wrapped in self._wrap_text(clean):
-                    lines.append((wrapped, False))
+    def _add_root_cause(self, narrative: dict, lines: list):
+        self._add_section_title("ROOT CAUSE ANALYSIS", lines)
+        self._add_dict(narrative.get("root_cause_analysis", {}), lines)
+
+    def _add_asset_info(self, narrative: dict, lines: list):
+        self._add_section_title("ASSET INFORMATION", lines)
+        self._add_dict(narrative.get("asset_information", {}), lines)
+
+    def _add_mitre_mapping(self, narrative: dict, lines: list):
+        self._add_section_title("MITRE MAPPING", lines)
+        for m in narrative.get("mitre_mapping", []):
+            line_str = f"[{m.get('technique_id')}] {m.get('technique')} - Conf: {m.get('confidence')}%"
+            for wrapped in self._wrap_text(line_str):
+                lines.append((wrapped, False))
+
+    def _add_iocs(self, narrative: dict, lines: list):
+        self._add_section_title("INDICATORS OF COMPROMISE", lines)
+        for ioc in narrative.get("indicators_of_compromise", []):
+            line_str = f"{ioc.get('type')}: {ioc.get('value')} (Source: {ioc.get('source')})"
+            for wrapped in self._wrap_text(line_str):
+                lines.append((wrapped, False))
+
+    def _add_correlation_explanation(self, narrative: dict, lines: list):
+        self._add_section_title("CORRELATION EXPLANATION", lines)
+        self._add_dict(narrative.get("correlation_explanation", {}), lines)
+
+    def _add_prediction_explanation(self, narrative: dict, lines: list):
+        self._add_section_title("PREDICTION EXPLANATION", lines)
+        self._add_dict(narrative.get("prediction_explanation", {}), lines)
+
+    def _add_threat_forecast(self, narrative: dict, lines: list):
+        self._add_section_title("THREAT FORECAST", lines)
+        self._add_dict(narrative.get("threat_forecast", {}), lines)
+
+    def _add_risk_assessment(self, narrative: dict, lines: list):
+        self._add_section_title("RISK ASSESSMENT", lines)
+        self._add_dict(narrative.get("risk_assessment", {}), lines)
+
+    def _add_soar_recommendations(self, narrative: dict, lines: list):
+        self._add_section_title("SOAR RECOMMENDATIONS", lines)
+        for rec in narrative.get("soar_recommendations", []):
+            lines.append((f"- {rec}", False))
+
+    def _add_conclusion(self, narrative: dict, lines: list):
+        self._add_section_title("CONCLUSION", lines)
+        for wrapped in self._wrap_text(narrative.get("conclusion", "")):
+            lines.append((wrapped, False))
+
+    def _add_appendix(self, narrative: dict, lines: list):
+        self._add_section_title("APPENDIX", lines)
+        self._add_dict(narrative.get("appendix", {}), lines)
 
     def _assemble_pdf_bytes(self, incident_id: str, pages_data: list) -> bytes:
         """

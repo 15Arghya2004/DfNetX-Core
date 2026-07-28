@@ -19,6 +19,10 @@ class ThreatCollector:
                 payload = a.get("payload")
                 if isinstance(payload, dict):
                     if payload.get("source_ip") == source_ip:
+                        # Merge DB columns into payload for investigation completeness
+                        for k, v in a.items():
+                            if k != "payload" and (k not in payload or not payload[k]):
+                                payload[k] = v
                         results.append(payload)
                 elif a.get("source_ip") == source_ip:
                     results.append(a)

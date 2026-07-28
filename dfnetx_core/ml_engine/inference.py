@@ -44,7 +44,7 @@ class MLInferenceEngine:
 
             state = self.manager.get_active_model()
             if not state:
-                raise ValueError("Active model not loaded in manager.")
+                raise ValueError("No active model loaded in manager.")
 
             classifier = state.get("threat_classifier")
             pred_cat = "unknown"

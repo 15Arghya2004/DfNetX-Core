@@ -97,7 +97,8 @@ class RiskCalculator:
     # ── Public interface ──────────────────────────────────────────────────────
 
     def calculate_risk(self, rule, context, event, progression_score=0,
-                       threshold_info=None, sequence_info=None):
+                       threshold_info=None, sequence_info=None,
+                       ml_risk=None, ml_conf=None, num_historical_samples=0):
         """
         Returns (risk_score: int, confidence_score: int, severity: str).
 
@@ -142,13 +143,50 @@ class RiskCalculator:
 
         # ── Normalize to [0, 100] ─────────────────────────────────────────────
         normalized = ((raw - _RAW_MIN) / (_RAW_MAX - _RAW_MIN)) * 100.0
-        risk_score  = int(round(min(100.0, max(0.0, normalized))))
+        rule_risk  = int(round(min(100.0, max(0.0, normalized))))
+
+        # ── Base Rule Confidence ──────────────────────────────────────────────
+        base_confidence = self._calculate_confidence(rule, event, context)
+
+        # ── AI-Assisted Blending & Multipliers ────────────────────────────────
+        if ml_risk is not None and ml_conf is not None:
+            # 1. Dynamic Weight alpha
+            alpha_max = 0.6
+            alpha = alpha_max * (float(ml_conf) / 100.0 if ml_conf > 1.0 else float(ml_conf))
+            
+            # 2. Blended Risk
+            blended = rule_risk * (1.0 - alpha) + ml_risk * alpha
+            
+            # 3. Dynamic Multipliers
+            gamma_ti = 1.0 + 0.3125 * (float(ti_bonus) / 10.0)
+            gamma_seq = 1.0 + (float(progression_score) / 100.0) * 0.5
+            
+            asset_data = context.get("asset_context", {})
+            criticality = float(asset_data.get("criticality", 0.3))
+            gamma_asset = 1.0 + (criticality - 0.3)
+            
+            # Combine multipliers
+            final_risk = blended * gamma_ti * gamma_seq * gamma_asset
+            risk_score = int(round(min(100.0, max(0.0, final_risk))))
+            
+            # 4. Confidence Fusion
+            from dfnetx_core.ml_engine.confidence import ConfidenceFusionEngine
+            fused_conf = ConfidenceFusionEngine.calculate_fused_confidence(
+                rule_conf=float(base_confidence) / 100.0,
+                ml_conf=float(ml_conf) / 100.0 if ml_conf > 1.0 else float(ml_conf),
+                ti_conf=float(ti_bonus) / 10.0,
+                hist_conf=0.7, # Default context baseline
+                campaign_conf=float(campaign_bonus) / 15.0,
+                asset_conf=float(asset_bonus) / 10.0,
+                num_historical_samples=num_historical_samples
+            )
+            confidence = int(fused_conf * 100.0)
+        else:
+            risk_score = rule_risk
+            confidence = base_confidence
 
         # ── Derive severity from normalized risk score ─────────────────────────
         severity = self._risk_to_severity(risk_score)
-
-        # ── Compute Confidence (separate, never touches risk) ─────────────────
-        confidence = self._calculate_confidence(rule, event, context)
 
         logger.debug(
             "[RiskCalc] raw=%d norm=%d risk=%d conf=%d sev=%s "

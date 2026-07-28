@@ -90,7 +90,13 @@ class ResponseDispatcher:
 
             if self.response_engine and should_execute:
                 try:
-                    self.response_engine.execute_action(action_type, params, target)
+                    execution_payload = alert_payload if action_type == "create_incident" else params
+                    self.response_engine.execute_action(
+                        action_type,
+                        target,
+                        incident_id=None,
+                        payload=execution_payload
+                    )
                 except Exception as exc:
                     logger.error("[Dispatcher] SOAR action %s failed: %s", action_type, exc)
                     record["status"] = "execution_failed"

@@ -16,11 +16,12 @@ class OnlineRiskScorer:
         score = np.dot(self.weights, x) + self.bias
         return float(np.clip(score, 0.0, 100.0))
 
-    def update(self, x: np.ndarray, true_score: float, lr: float = LEARNING_RATE_RISK, reg: float = L2_REG_RISK):
+    def update(self, x: np.ndarray, true_score: float, lr: float = LEARNING_RATE_RISK, reg: float = L2_REG_RISK, bias_only: bool = False):
         """Updates weights and bias using Stochastic Gradient Descent with L2 penalty."""
         score = np.dot(self.weights, x) + self.bias
         error = score - true_score
         grad_w = error * x + reg * self.weights
         grad_b = error
-        self.weights -= lr * grad_w
+        if not bias_only:
+            self.weights -= lr * grad_w
         self.bias -= lr * grad_b

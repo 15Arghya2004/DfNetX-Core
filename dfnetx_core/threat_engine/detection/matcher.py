@@ -5,16 +5,68 @@ class EventMatcher:
         pass
 
     def get_field_value(self, event, field_path):
-        """Resolves dotted fields like process.parent.name within a dictionary."""
+        """Resolves dotted fields like process.parent.name within a dictionary, resolving raw aliases to canonical paths."""
         if not field_path:
             return None
+
+        # Static mapping of raw telemetry aliases to canonical event paths
+        ALIASES = {
+            "alert.signature": "threat.signature",
+            "alert.category": "threat.category",
+            "rule.description": "threat.signature",
+            "rule.groups": "threat.category",
+            "data.srcip": "source.ip",
+            "data.srcport": "source.port",
+            "data.dstip": "destination.ip",
+            "data.dstport": "destination.port",
+            "data.win.eventdata.image": "process.path",
+            "data.win.eventdata.commandLine": "process.command_line",
+            "data.win.eventdata.targetFilename": "file.path",
+            "data.win.eventdata.targetObject": "registry.key",
+            "data.win.eventdata.details": "registry.value_data",
+            "data.win.eventdata.eventType": "registry.operation",
+            "src_ip": "source.ip",
+            "src_port": "source.port",
+            "dest_ip": "destination.ip",
+            "dest_port": "destination.port",
+            "source_ip": "source.ip",
+            "destination_ip": "destination.ip",
+            "affected_host": "source.hostname",
+            "username": "user.name",
+            "hash_sha256": "process.hash_sha256",
+            "hash_md5": "process.hash_md5",
+            "user_agent": "http.user_agent",
+            "url": "http.uri",
+            "uri": "http.uri",
+            "rule_id": "rule.id",
+            "rule_level": "rule.level",
+            "rule_groups": "rule.groups"
+        }
+
+        resolved_path = ALIASES.get(field_path, field_path)
+
         val = event
-        for key in field_path.split('.'):
+        for key in resolved_path.split('.'):
             if isinstance(val, dict):
                 val = val.get(key)
             else:
-                return None
-        return val
+                break
+        else:
+            if val is not None:
+                return val
+
+        # Fallback to check raw_event inside canonical event if key isn't in canonical main root
+        raw_ev = event.get("raw_event")
+        if raw_ev:
+            raw_val = raw_ev
+            for rkey in field_path.split('.'):
+                if isinstance(raw_val, dict):
+                    raw_val = raw_val.get(rkey)
+                else:
+                    return None
+            return raw_val
+
+        return None
 
     def evaluate_condition(self, event, cond):
         """Evaluates a single rule condition against a normalized event."""
@@ -47,7 +99,7 @@ class EventMatcher:
                     return False
             return bool(compiled.search(val_str)) if compiled else False
 
-        elif operator == "in_list":
+        elif operator in ("in", "in_list"):
             indexed = cond.get("_indexed_set")
             if not indexed and isinstance(expected_value, list):
                 indexed = {str(x).lower() for x in expected_value}
@@ -56,9 +108,9 @@ class EventMatcher:
                 return val_str.lower() in indexed
             if isinstance(expected_value, list):
                 return val_str.lower() in [str(x).lower() for x in expected_value]
-            return False
+            return val_str.lower() == str(expected_value).lower()
 
-        elif operator == "not_in_list":
+        elif operator in ("not_in", "not_in_list"):
             indexed = cond.get("_indexed_set")
             if not indexed and isinstance(expected_value, list):
                 indexed = {str(x).lower() for x in expected_value}
@@ -67,7 +119,16 @@ class EventMatcher:
                 return val_str.lower() not in indexed
             if isinstance(expected_value, list):
                 return val_str.lower() not in [str(x).lower() for x in expected_value]
-            return True
+            return val_str.lower() != str(expected_value).lower()
+
+        elif operator == "cidr":
+            try:
+                import ipaddress
+                net = ipaddress.ip_network(str(expected_value), strict=False)
+                ip = ipaddress.ip_address(val_str)
+                return ip in net
+            except Exception:
+                return False
 
         elif operator == "equals":
             return val_str.lower() == str(expected_value).lower()

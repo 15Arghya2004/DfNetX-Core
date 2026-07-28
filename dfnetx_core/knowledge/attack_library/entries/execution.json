@@ -1,0 +1,110 @@
+[
+  {
+    "attack_id": "SKB-EXEC-001",
+    "attack_name": "Command and Scripting Interpreter",
+    "mitre_technique": "T1059",
+    "mitre_tactic": "Execution",
+    "description": "Adversary uses command-line interpreters such as PowerShell, cmd.exe, bash, or Python to execute malicious commands or scripts. This is one of the most frequently observed execution techniques across all attack types.",
+    "severity": "high",
+    "indicators": [
+      "PowerShell with encoded command flag (-EncodedCommand, -enc)",
+      "PowerShell downloading from internet (IEX, Invoke-WebRequest, WebClient)",
+      "cmd.exe spawned by unusual parent (e.g., Word, Excel, svchost)",
+      "Base64 encoded payloads in command line arguments",
+      "Obfuscated PowerShell using concatenation or character substitution",
+      "WMI or WMIC invocation with process creation"
+    ],
+    "detection_logic": "Alert on PowerShell with -EncodedCommand parameter. Detect cmd.exe or powershell.exe spawned from Office applications. Flag Base64 decode patterns in command lines. Monitor WMI process creation events (Event ID 4688). Detect outbound HTTP/HTTPS from interpreter processes.",
+    "recommended_actions": [
+      "Enable PowerShell Script Block Logging (Event ID 4104)",
+      "Enable PowerShell Module Logging and Transcription",
+      "Implement AppLocker or WDAC to restrict unsigned script execution",
+      "Alert on constrained language mode bypass attempts",
+      "Review all parent-child process chains from the affected system"
+    ],
+    "response_playbook": {
+      "name": "Malicious Script Execution Response Playbook",
+      "steps": [
+        "1. Collect full PowerShell script block logs from affected host",
+        "2. Decode Base64 or obfuscated commands for analysis",
+        "3. Identify what the script downloaded or executed",
+        "4. Isolate host if second-stage payload was delivered",
+        "5. Scan memory for injected code or running malicious processes",
+        "6. Review network connections made by interpreter processes",
+        "7. Check for persistence mechanisms installed by the script",
+        "8. Enable enhanced PowerShell logging on all endpoints",
+        "9. Report decoded payload IOCs to threat intelligence team"
+      ]
+    },
+    "related_techniques": ["T1204", "T1218", "T1055", "T1027"],
+    "next_likely_techniques": ["T1547", "T1068", "T1055", "T1027"],
+    "next_likely_stages": ["Persistence", "Privilege Escalation", "Defense Evasion"],
+    "references": [
+      "https://attack.mitre.org/techniques/T1059/",
+      "https://www.fireeye.com/blog/threat-research/2016/02/greater_visibilityt.html",
+      "https://docs.microsoft.com/en-us/powershell/scripting/learn/deep-dives/everything-about-hashtable"
+    ],
+    "category": "Script Execution",
+    "tags": ["powershell", "cmd", "bash", "scripting", "execution", "obfuscation"],
+    "future_extension_metadata": {
+      "sigma_rule_ids": [],
+      "yara_rule_ids": [],
+      "cve_ids": [],
+      "threat_actor_associations": ["APT29", "FIN7", "Lazarus Group"],
+      "malware_family_associations": ["Empire", "Cobalt Strike", "Metasploit"]
+    }
+  },
+  {
+    "attack_id": "SKB-EXEC-002",
+    "attack_name": "User Execution via Malicious File",
+    "mitre_technique": "T1204",
+    "mitre_tactic": "Execution",
+    "description": "Adversary relies on user action to execute a malicious file, such as an Office macro document, a disguised executable, or a malicious PDF. Often delivered via phishing or removable media.",
+    "severity": "high",
+    "indicators": [
+      "Office application spawning cmd.exe, powershell.exe, or wscript.exe",
+      "PDF reader spawning unexpected child processes",
+      "Double-extension files (invoice.pdf.exe) in recent downloads",
+      "Macro execution in Office documents from external sources",
+      "AutoRun registry key modification after file execution"
+    ],
+    "detection_logic": "Alert on Office applications (Word, Excel, Outlook) spawning scripting interpreters. Detect macro execution events. Monitor file system for executables dropped in temp directories after document open events. Correlate email attachment metadata with execution events.",
+    "recommended_actions": [
+      "Disable Office macros from internet-sourced documents",
+      "Enable Attack Surface Reduction (ASR) rules in Windows Defender",
+      "Deploy Mark-of-the-Web (MOTW) enforcement",
+      "Quarantine and analyze the malicious file in sandbox",
+      "Review user's email and browsing history for delivery vector"
+    ],
+    "response_playbook": {
+      "name": "Malicious File Execution Response Playbook",
+      "steps": [
+        "1. Identify the malicious file and its delivery mechanism",
+        "2. Quarantine the file and scan all endpoints for same hash",
+        "3. Isolate the affected host from the network",
+        "4. Collect process tree showing file execution lineage",
+        "5. Scan for dropped payloads and persistence mechanisms",
+        "6. Submit file to sandbox for behavioral analysis",
+        "7. Block file hash at EDR and email gateway",
+        "8. Notify all users who may have received the same file",
+        "9. Document and report IOCs to threat intel team"
+      ]
+    },
+    "related_techniques": ["T1566", "T1059", "T1547"],
+    "next_likely_techniques": ["T1059", "T1547", "T1055"],
+    "next_likely_stages": ["Persistence", "Defense Evasion"],
+    "references": [
+      "https://attack.mitre.org/techniques/T1204/",
+      "https://www.microsoft.com/en-us/security/blog/2022/10/27/attack-surface-reduction-rules-reference/"
+    ],
+    "category": "User-Initiated Execution",
+    "tags": ["macro", "office", "user-execution", "phishing", "file"],
+    "future_extension_metadata": {
+      "sigma_rule_ids": [],
+      "yara_rule_ids": [],
+      "cve_ids": [],
+      "threat_actor_associations": ["TA505", "Emotet Group"],
+      "malware_family_associations": ["Emotet", "TrickBot", "QBot"]
+    }
+  }
+]

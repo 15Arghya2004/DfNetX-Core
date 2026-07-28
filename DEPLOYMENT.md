@@ -55,7 +55,13 @@ DfNetX_V7/
    curl http://localhost:8000/api/v1/admin/health
    ```
    You should see all three engines reported as `"healthy"`.
+### Optional AI Connector Installation
 
+AI integrations are intentionally separated from the core runtime.
+To install optional AI connectors, use:
+```bash
+python -m pip install -r requirements-optional.txt
+```
 ## Run Validation Suite
 
 A unified Python test script is provided to validate all functionalities, including event ingestion, forecast generation, incident investigation triggering, and rule CRUD.

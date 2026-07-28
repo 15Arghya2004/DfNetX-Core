@@ -1,0 +1,112 @@
+[
+  {
+    "attack_id": "SKB-IA-001",
+    "attack_name": "Spearphishing Link",
+    "mitre_technique": "T1566",
+    "mitre_tactic": "Initial Access",
+    "description": "Adversary sends targeted phishing emails containing malicious links to specific individuals. The link leads to credential harvesting pages, exploit kits, or malware downloads. Spearphishing is often the entry vector for APT campaigns.",
+    "severity": "high",
+    "indicators": [
+      "Email from external domain spoofing internal sender",
+      "URL redirect chains to known phishing infrastructure",
+      "Newly registered domain (less than 30 days) in email link",
+      "Email subject lines using urgency or authority themes",
+      "Endpoint DNS query for lookalike domain after email receipt"
+    ],
+    "detection_logic": "Correlate email gateway logs with DNS query logs. Alert when an endpoint queries a domain that was recently referenced in an email within 60 minutes. Flag emails with links to domains registered less than 30 days. Detect URL redirect chains using sandboxed URL detonation.",
+    "recommended_actions": [
+      "Quarantine the phishing email across all mailboxes",
+      "Block the malicious URL at web proxy and DNS resolver",
+      "Reset credentials of any user who clicked the link",
+      "Scan endpoint for dropped payloads or persistence mechanisms",
+      "Notify affected users with security awareness guidance"
+    ],
+    "response_playbook": {
+      "name": "Phishing Response Playbook",
+      "steps": [
+        "1. Identify all recipients of the phishing email",
+        "2. Quarantine email from all affected mailboxes",
+        "3. Block malicious URL at web proxy, email gateway, and DNS",
+        "4. Identify users who clicked link via proxy/DNS logs",
+        "5. For click users: force password reset, revoke active sessions",
+        "6. Isolate endpoint if malware download is confirmed",
+        "7. Perform memory forensics on clicked-link endpoints",
+        "8. File abuse report with domain registrar",
+        "9. Update email security rules to block sender domain",
+        "10. Issue security awareness notification to all staff"
+      ]
+    },
+    "related_techniques": ["T1598", "T1534", "T1539"],
+    "next_likely_techniques": ["T1059", "T1204", "T1547"],
+    "next_likely_stages": ["Execution", "Persistence"],
+    "references": [
+      "https://attack.mitre.org/techniques/T1566/",
+      "https://www.cisa.gov/stopransomware/phishing",
+      "https://www.knowbe4.com/phishing"
+    ],
+    "category": "Email Attack",
+    "tags": ["phishing", "email", "spearphishing", "initial-access", "social-engineering"],
+    "future_extension_metadata": {
+      "sigma_rule_ids": [],
+      "yara_rule_ids": [],
+      "cve_ids": [],
+      "threat_actor_associations": ["APT29", "APT28", "Lazarus Group"],
+      "malware_family_associations": ["Emotet", "TrickBot"]
+    }
+  },
+  {
+    "attack_id": "SKB-IA-002",
+    "attack_name": "Exploit Public-Facing Application",
+    "mitre_technique": "T1190",
+    "mitre_tactic": "Initial Access",
+    "description": "Adversary exploits vulnerabilities in internet-facing applications such as web servers, VPN gateways, or API endpoints. Common entry vector for ransomware groups and nation-state actors.",
+    "severity": "critical",
+    "indicators": [
+      "Web application firewall alerts for SQL injection or RCE patterns",
+      "Unusual HTTP 500 responses followed by outbound connections",
+      "Known exploit payload patterns in HTTP request body",
+      "POST requests to unexpected endpoints with oversized payloads",
+      "Process spawned by web server parent process (e.g., apache → cmd.exe)"
+    ],
+    "detection_logic": "Alert on WAF blocks for CVE-specific payloads. Detect web server processes spawning command interpreters. Monitor for outbound connections from web server processes. Correlate with vulnerability scanner data for unpatched CVEs.",
+    "recommended_actions": [
+      "Apply emergency patch or virtual patch via WAF immediately",
+      "Isolate the exploited application server from internal network",
+      "Preserve logs and memory dump for forensic analysis",
+      "Review all sessions within 24 hours before exploitation for pre-exploitation recon",
+      "Rotate all credentials accessible from the exploited system"
+    ],
+    "response_playbook": {
+      "name": "Web Application Exploit Response Playbook",
+      "steps": [
+        "1. Confirm exploitation by reviewing WAF and application logs",
+        "2. Isolate the affected server from production network",
+        "3. Capture memory dump and preserve all logs",
+        "4. Identify the CVE or vulnerability class exploited",
+        "5. Apply emergency patch or block via WAF virtual patching",
+        "6. Scan for webshells and backdoors on the compromised host",
+        "7. Review database access logs for data exfiltration",
+        "8. Rotate all credentials stored in application configuration",
+        "9. Perform full vulnerability scan of all internet-facing systems",
+        "10. Document CVE timeline and report to management"
+      ]
+    },
+    "related_techniques": ["T1059", "T1505", "T1133"],
+    "next_likely_techniques": ["T1059", "T1547", "T1068"],
+    "next_likely_stages": ["Execution", "Persistence", "Privilege Escalation"],
+    "references": [
+      "https://attack.mitre.org/techniques/T1190/",
+      "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+      "https://owasp.org/www-project-top-ten/"
+    ],
+    "category": "Application Exploitation",
+    "tags": ["exploit", "rce", "web", "cve", "initial-access", "critical"],
+    "future_extension_metadata": {
+      "sigma_rule_ids": [],
+      "yara_rule_ids": [],
+      "cve_ids": ["CVE-2021-44228", "CVE-2021-26855", "CVE-2023-46604"],
+      "threat_actor_associations": ["APT41", "Conti Group"],
+      "malware_family_associations": ["Webshell", "Cobalt Strike"]
+    }
+  }
+]

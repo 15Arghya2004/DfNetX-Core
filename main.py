@@ -6,9 +6,17 @@ import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends
 from dfnetx_core.config.settings import get_settings
+from dfnetx_core.config.startup import run_preflight_checks
 
 # Setup centralized configuration first
 settings = get_settings()
+try:
+    run_preflight_checks()
+except RuntimeError as exc:
+    print("Startup validation failed:")
+    print(str(exc))
+    raise SystemExit(1)
+
 settings.ensure_dirs()
 
 # Ensure default rules exist before engine loads them
@@ -20,7 +28,6 @@ from dfnetx_core.threat_engine.engine import DfNetXThreatEngine
 from dfnetx_core.prediction_engine.engine import PredictionEngine
 from dfnetx_core.investigation_engine.engine import InvestigationStudioEngine
 from dfnetx_core.rule_define_studio.studio import RuleStudio
-from dfnetx_core.rule_define_studio.rule_tester import RuleTester
 from dfnetx_core.rule_define_studio.hot_reload import RuleReloader
 from dfnetx_core.connector_framework.registry import ConnectorRegistry
 from dfnetx_core.event_bus.bus import init_bus
@@ -59,6 +66,9 @@ async def lifespan(app: FastAPI):
     engines.prediction = PredictionEngine()
     engines.investigation = InvestigationStudioEngine()
 
+    from dfnetx_core.prediction_intelligence.intelligence_layer import PredictionIntelligenceLayer
+    engines.intelligence = PredictionIntelligenceLayer()
+
     from dfnetx_core.suppression.suppression_engine import SuppressionEngine
     engines.suppression = SuppressionEngine()
 
@@ -78,7 +88,6 @@ async def lifespan(app: FastAPI):
     
     # 3. Initialize Rule Studio
     engines.rule_studio = RuleStudio()
-    engines.rule_tester = RuleTester()
     
     # Start hot reloader
     engines.reloader = RuleReloader(
@@ -90,6 +99,10 @@ async def lifespan(app: FastAPI):
     # 4. Initialize Connectors
     engines.connector_registry = ConnectorRegistry()
     
+    # 5. Initialize Ingestion Queue Worker
+    from dfnetx_core.event_bus.worker import start_ingestion_worker
+    engines.ingest_worker = start_ingestion_worker(engines.threat)
+    
     # Attach engines to app state for route handlers
     app.state.engines = engines
     app.state.start_time = start_time
@@ -99,10 +112,21 @@ async def lifespan(app: FastAPI):
     
     # Shutdown gracefully
     logger.info("Shutting down DfNetX Core Platform...")
-    engines.investigation.shutdown()
-    engines.reloader.stop()
-    from dfnetx_core.ml_engine.online_learning import stop_learning_worker
-    stop_learning_worker()
+    from dfnetx_core.event_bus.worker import stop_ingestion_worker
+    stop_ingestion_worker()
+    
+    for sub in getattr(engines, "subscribers", []):
+        try:
+            sub.stop()
+        except Exception as e:
+            logger.warning(f"[Shutdown] EventBus subscriber stop failed: {e}")
+
+    if getattr(engines, "soar", None):
+        try:
+            engines.soar.shutdown()
+        except Exception as e:
+            logger.warning(f"[Shutdown] SOAR engine shutdown failed: {e}")
+
     logger.info("Shutdown complete.")
 
 app = FastAPI(
@@ -127,13 +151,75 @@ app.include_router(ws_router)
 from dfnetx_core.api.soar_routes import router as soar_router
 app.include_router(soar_router, prefix="/api/v1/soar")
 
+from dfnetx_core.api.explainability_routes import router as explainability_router
+app.include_router(explainability_router)
+
+from dfnetx_core.api.knowledge_routes import router as knowledge_router
+app.include_router(knowledge_router, prefix="/api/v1/knowledge")
+
+import os
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+
+dashboard_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard")
+app.mount("/dashboard", StaticFiles(directory=dashboard_path), name="dashboard")
+
+@app.get("/")
+async def root():
+    return FileResponse(os.path.join(dashboard_path, "index.html"))
+
 @app.get("/ready", tags=["Observability"])
 def readiness_probe():
     return {"status": "ready", "version": "10.0.0"}
 
+@app.get("/api/v1/trace/{event_id}", tags=["Observability"])
+def get_pipeline_trace(event_id: str):
+    from dfnetx_core.storage.event_store import get_event_store
+    return get_event_store().get_lifecycle_trace(event_id)
+
+@app.get("/api/v1/connectors/health", tags=["Observability"])
+def get_connectors_health():
+    from dfnetx_core.storage.event_store import get_event_store
+    return get_event_store().get_collector_health()
+
+@app.get("/api/v1/invalid/events", tags=["Observability"])
+def get_invalid_events(limit: int = 100):
+    from dfnetx_core.storage.event_store import get_event_store
+    return get_event_store().get_invalid_events(limit)
+
+@app.get("/api/v1/audit/logs", tags=["Observability"])
+def get_audit_logs(limit: int = 100):
+    from dfnetx_core.storage.event_store import get_event_store
+    return get_event_store().get_audit_logs(limit)
+
 @app.get("/metrics", tags=["Observability"])
 def metrics_probe():
-    return {"status": "healthy", "engines_active": True}
+    from dfnetx_core.storage.event_store import get_event_store
+    db = get_event_store()
+    
+    # Calculate live pipeline metrics
+    health = db.get_collector_health()
+    invalid_count = len(db.get_invalid_events(limit=500))
+    logs = db.get_audit_logs(limit=100)
+    
+    # Calculate average rule latency
+    avg_latency = 0.0
+    try:
+        conn = db._connect()
+        row = conn.execute("SELECT AVG(execution_time_ms) FROM threat_detections").fetchone()
+        avg_latency = float(row[0]) if row and row[0] else 0.0
+        conn.close()
+    except:
+        pass
+
+    return {
+        "status": "healthy",
+        "engines_active": True,
+        "connector_health": health,
+        "invalid_event_count": invalid_count,
+        "average_rule_execution_latency_ms": round(avg_latency, 2),
+        "recent_audit_logs_count": len(logs)
+    }
 
 if __name__ == "__main__":
     import uvicorn

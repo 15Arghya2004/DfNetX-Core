@@ -24,6 +24,18 @@ DFNETX_API_URL = os.getenv(
 )
 DFNETX_INGEST_URL = f"{DFNETX_API_URL}/api/v1/threat/events/ingest"
 
+# Load API key for authentication with DfNetX Core
+DFNETX_API_KEY_FILE = os.getenv("DFNETX_API_KEY_FILE")
+DFNETX_API_KEY = ""
+if DFNETX_API_KEY_FILE and os.path.exists(DFNETX_API_KEY_FILE):
+    try:
+        with open(DFNETX_API_KEY_FILE, "r") as f:
+            DFNETX_API_KEY = f.read().strip()
+    except Exception:
+        pass
+if not DFNETX_API_KEY:
+    DFNETX_API_KEY = os.getenv("DFNETX_API_KEY", "")
+
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
 logging.basicConfig(
@@ -39,7 +51,10 @@ def _wait_for_dfnetx():
     while True:
         attempt += 1
         try:
-            r = requests.get(health_url, timeout=5)
+            headers = {}
+            if DFNETX_API_KEY:
+                headers["X-API-Key"] = DFNETX_API_KEY
+            r = requests.get(health_url, headers=headers, timeout=5)
             if r.status_code == 200:
                 logger.info("[INIT] DfNetX is ready.")
                 return
@@ -65,6 +80,8 @@ def _build_payload(raw_event: dict) -> dict:
 
     return {
         "event": {
+            "source_type": "suricata",
+            "connector": "suricata",
             "source": {"ip": raw_event.get("src_ip", "unknown")},
             "destination": {"ip": raw_event.get("dest_ip", "unknown")},
             "timestamp": raw_event.get("timestamp", datetime.now(timezone.utc).isoformat()),
@@ -83,8 +100,11 @@ def _build_payload(raw_event: dict) -> dict:
     }
 
 def send_to_dfnetx(payload: dict, backoff: list):
+    headers = {}
+    if DFNETX_API_KEY:
+        headers["X-API-Key"] = DFNETX_API_KEY
     try:
-        r = requests.post(DFNETX_INGEST_URL, json=payload, timeout=10)
+        r = requests.post(DFNETX_INGEST_URL, json=payload, headers=headers, timeout=10)
         if r.status_code in (200, 201, 202):
             backoff[0] = 0
             return True
