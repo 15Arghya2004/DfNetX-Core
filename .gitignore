@@ -1,36 +1,136 @@
+# ==========================================================
+# DfNetX V10 - Enterprise SOC/XDR Platform
+# Git Ignore Configuration
+#
+# Excludes local development files, runtime artifacts,
+# secrets, caches, logs, generated reports and temporary data.
+# ==========================================================
+
+############################
 # Python
+############################
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
+*$py.class
 
+############################
 # Virtual Environments
-venv/
-.env/
+############################
 .venv/
+venv/
+env/
+ENV/
 
-# Secrets
+############################
+# Environment Variables
+############################
 .env
 .env.local
+.env.*
+!.env.example
 
-# Logs
+############################
+# Secrets
+############################
+secrets/
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+############################
+# IDE & Editors
+############################
+.vscode/
+.idea/
+*.code-workspace
+
+############################
+# Operating System
+############################
+Thumbs.db
+.DS_Store
+Desktop.ini
+
+############################
+# Python Cache
+############################
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+############################
+# Build Artifacts
+############################
+build/
+dist/
+*.egg-info/
+
+############################
+# Runtime Logs
+############################
 logs/
 *.log
+dfnetx_core_recent.log
 
-# Databases
+############################
+# Runtime Databases
+############################
 *.db
 *.sqlite
 *.sqlite3
+*.db-shm
+*.db-wal
 
-# IDE
-.vscode/
-.idea/
+############################
+# Runtime Exports
+############################
+data/exports/
 
-# OS
-Thumbs.db
-.DS_Store
+############################
+# Temporary Files
+############################
+tmp/
+tmp_*
+*.tmp
+*.bak
 
-# Cache
-.pytest_cache/
+############################
+# Generated Validation Reports
+############################
+PAV_FINAL_REPORT_*.pdf
+RELEASE_GATE_REPORT_*.pdf
+DFNETX_FINAL_REPORT_*.pdf
+tmp_report_*.pdf
 
+############################
+# Docker
+############################
+docker-compose.override.yml
+
+############################
+# Local Runtime Data
+############################
+*.pid
+*.seed
+
+############################
+# Backups
+############################
 env_backup.txt
+
+############################
+# Keep Important Project Files
+############################
+!.env.example
+!README.md
+!requirements.txt
+!requirements-optional.txt
+!docker-compose.yml
+!Dockerfile
+!architecture.txt
+!openapi.json
+!iocs.json

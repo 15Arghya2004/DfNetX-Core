@@ -38,6 +38,8 @@ class TestE2EPipelines(unittest.TestCase):
             conn.execute("DELETE FROM alerts")
             conn.execute("DELETE FROM dlq_events")
             conn.execute("DELETE FROM correlation_chains")
+            conn.execute("DELETE FROM normalized_events")
+            conn.execute("DELETE FROM threat_detections")
             conn.commit()
         except Exception as e:
             print(f"Warning cleaning event store tables: {e}")
@@ -107,6 +109,75 @@ class TestE2EPipelines(unittest.TestCase):
         blocks = [l for l in logs if l["action_type"] == "block_ip" and l["target"] == "192.168.1.250"]
         self.assertEqual(len(blocks), 1)
         self.assertEqual(blocks[0]["status"], "success")
+
+    def test_duplicate_event_deduplication(self):
+        print("\n--- Running Duplicate Event Deduplication Regression ---")
+        raw_event = {
+            "timestamp": "2026-07-29T12:00:00.000000+0000",
+            "event_type": "alert",
+            "source_type": "suricata",
+            "connector": "suricata",
+            "src_ip": "203.0.113.100",
+            "dest_ip": "10.0.0.25",
+            "severity": "high",
+            "alert": {
+                "signature": "ET SCAN Nmap User-Agent Detected",
+                "category": "Reconnaissance",
+                "severity": 1,
+            },
+            "event_id": "evt-duplicate-001",
+        }
+
+        first = self.engine.process_scef_event(raw_event)
+        second = self.engine.process_scef_event(raw_event)
+
+        self.assertIsInstance(first, list)
+        self.assertEqual(second, [])
+
+        conn = self.db._connect()
+        try:
+            norm_count = conn.execute("SELECT COUNT(*) FROM normalized_events").fetchone()[0]
+            threat_count = conn.execute("SELECT COUNT(*) FROM threat_detections WHERE event_id = ?", ("evt-duplicate-001",)).fetchone()[0]
+        finally:
+            conn.close()
+
+        expected_rule_count = len(self.engine.registry.get_all_rules())
+        self.assertEqual(norm_count, 1)
+        self.assertEqual(threat_count, expected_rule_count)
+
+    def test_duplicate_raw_event_replay_deduplicates_rows(self):
+        print("\n--- Running Raw Event Replay Deduplication Regression ---")
+        raw_event = {
+            "timestamp": "2026-07-29T12:00:00.000000+0000",
+            "event_type": "alert",
+            "source_type": "suricata",
+            "connector": "suricata",
+            "src_ip": "203.0.113.100",
+            "dest_ip": "10.0.0.25",
+            "severity": "high",
+            "alert": {
+                "signature": "ET SCAN Nmap User-Agent Detected",
+                "category": "Reconnaissance",
+                "severity": 1,
+            },
+            "event_id": "evt-raw-dedupe-001",
+        }
+
+        self.db.store_event(raw_event, source="suricata")
+        replayed = dict(raw_event)
+        replayed["_msg_id"] = "msg-456"
+        replayed["_retry_count"] = 1
+        replayed["_worker_id"] = "worker-999"
+        replayed["_ingest_time"] = 1234567890.0
+        self.db.store_event(replayed, source="suricata")
+
+        conn = self.db._connect()
+        try:
+            row_count = conn.execute("SELECT COUNT(*) FROM raw_events WHERE event_id = ?", ("evt-raw-dedupe-001",)).fetchone()[0]
+        finally:
+            conn.close()
+
+        self.assertEqual(row_count, 1)
 
     def test_wazuh_endpoint_pipeline(self):
         print("\n--- Running Wazuh Endpoint E2E Pipeline ---")

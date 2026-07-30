@@ -37,6 +37,37 @@ def is_valid_port(port: Any) -> bool:
 
 class TelemetryValidator:
     @staticmethod
+    def extract_event_id(raw: dict) -> str:
+        if not isinstance(raw, dict):
+            return None
+
+        event_id = (
+            raw.get("event_id")
+            or raw.get("id")
+            or raw.get("event_hash")
+            or raw.get("alert_id")
+            or raw.get("flow_id")
+        )
+
+        if not event_id and isinstance(raw.get("raw"), dict):
+            raw_inner = raw["raw"]
+            event_id = (
+                raw_inner.get("event_id")
+                or raw_inner.get("id")
+                or raw_inner.get("flow_id")
+            )
+
+        if not event_id and isinstance(raw.get("event"), dict):
+            event_wrapper = raw["event"]
+            event_id = (
+                event_wrapper.get("event_id")
+                or event_wrapper.get("id")
+                or event_wrapper.get("flow_id")
+            )
+
+        return event_id
+
+    @staticmethod
     def validate_event(raw: dict) -> Tuple[bool, List[str]]:
         """
         Validates raw payload for mandatory properties.
@@ -56,14 +87,12 @@ class TelemetryValidator:
             connector = "generic"
 
         # Event ID
-        event_id = raw.get("event_id") or raw.get("id") or raw.get("event_hash") or raw.get("alert_id") or raw.get("flow_id")
-        if not event_id and isinstance(raw.get("raw"), dict):
-            raw_inner = raw["raw"]
-            event_id = raw_inner.get("id") or raw_inner.get("flow_id") or raw_inner.get("event_id")
+        event_id = TelemetryValidator.extract_event_id(raw)
         if not event_id:
             import hashlib, json
             event_id = f"evt-{hashlib.sha256(json.dumps(raw, default=str).encode()).hexdigest()[:12]}"
-            raw["event_id"] = event_id
+
+        raw["event_id"] = event_id
 
         # Timestamp
         timestamp = raw.get("timestamp") or raw.get("ts") or raw.get("@timestamp")

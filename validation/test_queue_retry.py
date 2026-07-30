@@ -4,6 +4,7 @@ validation/test_queue_retry.py
 Unit tests to verify BaseQueue interfaces, IngestionWorker lifecycle states,
 retry attempts, and Dead Letter Queue database logs.
 """
+import os
 import unittest
 import time
 from dfnetx_core.config.settings import get_settings
@@ -51,6 +52,24 @@ class TestQueueAndWorker(unittest.TestCase):
         self.queue.push({"event_id": "test-2"})
         self.queue.purge()
         self.assertEqual(self.queue.size(), 0)
+
+    def test_worker_pool_starts_multiple_threads(self):
+        engine = FakeThreatEngine()
+        worker = IngestionWorker(engine)
+        worker.workers_count = 2
+        worker.start()
+        time.sleep(0.2)
+        self.assertEqual(worker.status, RUNNING)
+        self.assertEqual(len(worker._threads), 2)
+        worker.stop()
+        self.assertEqual(worker.status, STOPPED)
+
+    def test_default_queue_workers_scale_to_four(self):
+        os.environ.pop("QUEUE_WORKERS", None)
+        get_settings.cache_clear()
+        settings = get_settings()
+        self.assertEqual(settings.QUEUE_WORKERS, 4)
+        get_settings.cache_clear()
 
     def test_worker_lifecycle_and_dlq(self):
         # Setup fake threat engine that will fail on specific event ID

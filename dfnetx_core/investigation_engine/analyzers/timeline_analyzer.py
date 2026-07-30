@@ -42,6 +42,7 @@ class TimelineAnalyzer:
                         action_map[aid] = act.get("action_type") or act.get("action")
 
         timeline = []
+        seen = set()
         for alert in sorted_threats:
             # Resolve response action
             alert_id = alert.get("alert_id")
@@ -57,10 +58,16 @@ class TimelineAnalyzer:
             except Exception:
                 pass
 
+            rule_name = alert.get("rule_name")
+            seen_key = (raw_ts[:10] if raw_ts else "", time_str, rule_name)
+            if seen_key in seen:
+                continue
+            seen.add(seen_key)
+
             timeline.append({
                 "timestamp": raw_ts,
                 "time_display": time_str,
-                "rule_name": alert.get("rule_name"),
+                "rule_name": rule_name,
                 "affected_host": alert.get("affected_host"),
                 "mitre_techniques": alert.get("mitre_techniques") or [],
                 "risk_score": alert.get("risk_score", 0),

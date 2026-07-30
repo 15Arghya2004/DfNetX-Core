@@ -55,8 +55,10 @@ function updateMitreChart(data) {
     const ctx = document.getElementById('mitreChart');
     if (!ctx) return;
 
-    const labels = data.slice(0, 10).map(d => d.technique);
-    const counts = data.slice(0, 10).map(d => d.count);
+    const items = Array.isArray(data) ? data.filter(Boolean) : [];
+    const chartItems = items.slice(0, 10);
+    const labels = chartItems.map(d => d.technique_id || d.technique || d.name || 'Unknown');
+    const counts = chartItems.map(d => Number(d.count) || 0);
 
     if (mitreChartInstance) {
         mitreChartInstance.data.labels = labels;

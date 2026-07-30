@@ -669,12 +669,22 @@ async def get_metrics():
 async def get_iocs(ioc_type: Optional[str] = Query(None), limit: int = Query(100, ge=1, le=500)):
     store = _event_store()
     raw_iocs = store.get_iocs(ioc_type=ioc_type, limit=limit * 2)
+    logger.debug("[DashboardAPI] raw_iocs sample: %s", raw_iocs[:5])
     items = []
     for i in raw_iocs:
         if not i.get("value"):
             continue
+        id_val = i.get("id")
+        if id_val is None:
+            logger.warning("[DashboardAPI] Skipping IOC row with missing id: %s", i)
+            continue
+        try:
+            id_val = int(id_val)
+        except Exception:
+            logger.warning("[DashboardAPI] Skipping IOC row with non-int id: %s", i)
+            continue
         items.append({
-            "id": i.get("id"),
+            "id": id_val,
             "ioc_type": clean_value(i.get("ioc_type"), "ip"),
             "value": i.get("value"),
             "source_ip": clean_value(i.get("source_ip"), "—"),
@@ -689,15 +699,15 @@ async def get_mitre():
     hits = store.get_mitre_hits()
     cleaned_hits = []
     for h in hits:
-        t_id = h.get("technique_id")
+        t_id = h.get("technique_id") or h.get("technique")
         t_name = h.get("name")
         t_tactic = h.get("tactic")
-        if not t_id or t_id.lower() in ("unknown", "null", "none", "", "n/a"):
+        if not t_id or str(t_id).lower() in ("unknown", "null", "none", "", "n/a"):
             continue
         if t_name in ("Unknown", "unknown", "N/A", "") and t_tactic in ("Unknown", "unknown", "N/A", ""):
             continue
         cleaned_hits.append({
-            "technique_id": t_id,
+            "technique_id": str(t_id),
             "name": clean_value(t_name, "Security Technique"),
             "tactic": clean_value(t_tactic, "Initial Access"),
             "count": h.get("count", 0)

@@ -4,9 +4,10 @@ Main FastAPI Entrypoint.
 """
 import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, Request
 from dfnetx_core.config.settings import get_settings
 from dfnetx_core.config.startup import run_preflight_checks
+from dfnetx_core.security.auth import get_current_user, require_soc_analyst
 
 # Setup centralized configuration first
 settings = get_settings()
@@ -24,7 +25,7 @@ from dfnetx_core.rule_define_studio.default_pack import ensure_default_pack
 ensure_default_pack(settings.rules_dir)
 
 # Import the engines
-from dfnetx_core.threat_engine.engine import DfNetXThreatEngine
+from dfnetx_core.threat_engine.engine import DfNetXThreatEngine, get_runtime_profile_summary
 from dfnetx_core.prediction_engine.engine import PredictionEngine
 from dfnetx_core.investigation_engine.engine import InvestigationStudioEngine
 from dfnetx_core.rule_define_studio.studio import RuleStudio
@@ -137,7 +138,7 @@ app = FastAPI(
 )
 
 # Include all routers
-app.include_router(threat_router, prefix="/api/v1/threat")
+app.include_router(threat_router, prefix="/api/v1/threat", dependencies=[Depends(get_current_user)])
 app.include_router(prediction_router, prefix="/api/v1/predictions")
 app.include_router(investigation_router, prefix="/api/v1/investigations")
 app.include_router(incident_router, prefix="/api/v1/incidents")
@@ -145,11 +146,11 @@ app.include_router(rule_router, prefix="/api/v1/rules")
 app.include_router(connector_router, prefix="/api/v1/connectors")
 app.include_router(admin_router, prefix="/api/v1/admin")
 app.include_router(suppression_router, prefix="/api/v1/suppression")
-app.include_router(dashboard_router, prefix="/api/v1/dashboard")
+app.include_router(dashboard_router, prefix="/api/v1/dashboard", dependencies=[Depends(get_current_user)])
 app.include_router(ws_router)
 
 from dfnetx_core.api.soar_routes import router as soar_router
-app.include_router(soar_router, prefix="/api/v1/soar")
+app.include_router(soar_router, prefix="/api/v1/soar", dependencies=[Depends(require_soc_analyst)])
 
 from dfnetx_core.api.explainability_routes import router as explainability_router
 app.include_router(explainability_router)
@@ -159,10 +160,20 @@ app.include_router(knowledge_router, prefix="/api/v1/knowledge")
 
 import os
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 
 dashboard_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard")
+dashboard_js_path = os.path.join(dashboard_path, "js")
+dashboard_css_path = os.path.join(dashboard_path, "css")
+os.makedirs(dashboard_css_path, exist_ok=True)
+
+@app.get("/css/style.css")
+async def dashboard_css():
+    return PlainTextResponse("/* DfNetX dashboard stylesheet fallback */\n", media_type="text/css")
+
 app.mount("/dashboard", StaticFiles(directory=dashboard_path), name="dashboard")
+app.mount("/js", StaticFiles(directory=dashboard_js_path), name="dashboard_js")
+app.mount("/css", StaticFiles(directory=dashboard_css_path), name="dashboard_css")
 
 @app.get("/")
 async def root():
@@ -181,6 +192,18 @@ def get_pipeline_trace(event_id: str):
 def get_connectors_health():
     from dfnetx_core.storage.event_store import get_event_store
     return get_event_store().get_collector_health()
+
+@app.get("/api/v1/ingest/metrics", tags=["Observability"])
+def get_ingest_metrics(request: Request):
+    engines = getattr(request.app.state, "engines", None)
+    worker = getattr(engines, "ingest_worker", None)
+    if worker:
+        from dfnetx_core.storage.event_store import get_db_lock_metrics
+        stats = worker.get_stats()
+        stats["sqlite_lock_metrics"] = get_db_lock_metrics()
+        stats["runtime_profile"] = get_runtime_profile_summary()
+        return stats
+    return {"status": "unavailable"}
 
 @app.get("/api/v1/invalid/events", tags=["Observability"])
 def get_invalid_events(limit: int = 100):

@@ -14,6 +14,15 @@ from dfnetx_core.normalization.schema import (
     CanonicalRegistry
 )
 
+
+def _coerce_name(value, default=None):
+    if isinstance(value, dict):
+        return value.get("name", default)
+    if isinstance(value, str):
+        return value
+    return default
+
+
 def normalize_wazuh(raw: dict) -> CanonicalEvent:
     data = raw.get("data", {})
     rule = raw.get("rule", {})
@@ -38,8 +47,8 @@ def normalize_wazuh(raw: dict) -> CanonicalEvent:
     if groups:
         evt.threat.category = groups[0]
 
-    evt.source.hostname = raw.get("agent", {}).get("name")
-    evt.destination.hostname = raw.get("manager", {}).get("name")
+    evt.source.hostname = _coerce_name(raw.get("agent"), "unknown")
+    evt.destination.hostname = _coerce_name(raw.get("manager"), "unknown")
 
     mitre_info = rule.get("mitre") or rule.get("mitre_mapping") or rule.get("metadata", {}).get("mitre_attack")
     if mitre_info:

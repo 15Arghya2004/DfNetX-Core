@@ -93,7 +93,7 @@ class Settings:
 
     # ── Enterprise Queueing Configuration ──────────────────────────
     QUEUE_SIZE: int = int(os.getenv("QUEUE_SIZE", "50000"))
-    QUEUE_WORKERS: int = int(os.getenv("QUEUE_WORKERS", "1"))
+    QUEUE_WORKERS: int = int(os.getenv("QUEUE_WORKERS", "4"))
     ACK_TIMEOUT: int = int(os.getenv("ACK_TIMEOUT", "30"))
     VISIBILITY_TIMEOUT: int = int(os.getenv("VISIBILITY_TIMEOUT", "30"))
     RETRY_COUNT: int = int(os.getenv("RETRY_COUNT", "3"))

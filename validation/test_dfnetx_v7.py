@@ -10,6 +10,34 @@ import requests
 
 BASE_URL = "http://localhost:8000/api/v1"
 
+# Monkeypatch requests to automatically include X-API-Key auth header for DfNetX V10 compliance
+_orig_get = requests.get
+_orig_post = requests.post
+_orig_delete = requests.delete
+
+def auth_get(*args, **kwargs):
+    headers = kwargs.get("headers", {}) or {}
+    headers["X-API-Key"] = "testkey"
+    kwargs["headers"] = headers
+    return _orig_get(*args, **kwargs)
+
+def auth_post(*args, **kwargs):
+    headers = kwargs.get("headers", {}) or {}
+    headers["X-API-Key"] = "testkey"
+    kwargs["headers"] = headers
+    return _orig_post(*args, **kwargs)
+
+def auth_delete(*args, **kwargs):
+    headers = kwargs.get("headers", {}) or {}
+    headers["X-API-Key"] = "testkey"
+    kwargs["headers"] = headers
+    return _orig_delete(*args, **kwargs)
+
+requests.get = auth_get
+requests.post = auth_post
+requests.delete = auth_delete
+
+
 PASS = "\033[92m PASS\033[0m"
 FAIL = "\033[91m FAIL\033[0m"
 

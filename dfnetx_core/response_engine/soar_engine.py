@@ -60,45 +60,70 @@ class SOAREngine(BaseSOARProvider):
 
     def _connect(self) -> sqlite3.Connection:
         os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
-        conn = sqlite3.connect(self.db_path, timeout=10)
+        conn = sqlite3.connect(self.db_path, timeout=60.0)
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=30000")
+        conn.execute("PRAGMA synchronous=NORMAL")
         conn.row_factory = sqlite3.Row
         return conn
 
     def _init_db(self):
-        conn = self._connect()
-        try:
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS soar_actions (
-                    action_id TEXT PRIMARY KEY,
-                    incident_id TEXT,
-                    action_type TEXT,
-                    target TEXT,
-                    status TEXT,
-                    simulation_mode BOOLEAN,
-                    payload TEXT,
-                    timestamp TEXT
-                )
-            """)
-            conn.commit()
-        finally:
-            conn.close()
+        for attempt in range(5):
+            try:
+                conn = self._connect()
+                try:
+                    conn.execute("""
+                        CREATE TABLE IF NOT EXISTS soar_actions (
+                            action_id TEXT PRIMARY KEY,
+                            incident_id TEXT,
+                            action_type TEXT,
+                            target TEXT,
+                            status TEXT,
+                            simulation_mode BOOLEAN,
+                            payload TEXT,
+                            timestamp TEXT
+                        )
+                    """)
+                    conn.execute("CREATE INDEX IF NOT EXISTS idx_soar_actions_timestamp ON soar_actions(timestamp DESC)")
+                    conn.commit()
+                finally:
+                    conn.close()
+                return
+            except sqlite3.OperationalError as exc:
+                if "locked" in str(exc).lower() or "busy" in str(exc).lower():
+                    if attempt < 4:
+                        logger.warning("[SOAR] SQLite busy during startup, retrying (%d/5): %s", attempt + 1, exc)
+                        time.sleep(0.2 * (attempt + 1))
+                        continue
+                raise
 
     def _log_action(self, action_id, incident_id, action_type, target, status, simulation, payload):
-        conn = self._connect()
-        try:
-            conn.execute("""
-                INSERT INTO soar_actions (action_id, incident_id, action_type, target, status, simulation_mode, payload, timestamp)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                action_id, incident_id, action_type, target, status,
-                1 if simulation else 0, json.dumps(payload),
-                datetime.now(timezone.utc).isoformat()
-            ))
-            conn.commit()
-        except Exception as e:
-            logger.error(f"Failed to log SOAR action: {e}")
-        finally:
-            conn.close()
+        for attempt in range(6):
+            try:
+                conn = self._connect()
+                try:
+                    conn.execute("""
+                        INSERT INTO soar_actions (action_id, incident_id, action_type, target, status, simulation_mode, payload, timestamp)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (
+                        action_id, incident_id, action_type, target, status,
+                        1 if simulation else 0, json.dumps(payload),
+                        datetime.now(timezone.utc).isoformat()
+                    ))
+                    conn.commit()
+                    return
+                finally:
+                    conn.close()
+            except sqlite3.OperationalError as exc:
+                if "locked" in str(exc).lower() or "busy" in str(exc).lower():
+                    if attempt < 5:
+                        time.sleep(0.05 * (attempt + 1))
+                        continue
+                logger.error(f"Failed to log SOAR action: {exc}")
+                return
+            except Exception as e:
+                logger.error(f"Failed to log SOAR action: {e}")
+                return
 
     def _handle_soar_trigger(self, msg: dict):
         incident = msg.get("incident")

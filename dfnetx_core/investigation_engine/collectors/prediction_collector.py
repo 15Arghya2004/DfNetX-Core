@@ -1,9 +1,11 @@
 import json
+from dfnetx_core.config.settings import get_settings
 from dfnetx_core.prediction_engine.storage.prediction_store import PredictionStore
 
 class PredictionCollector:
     def __init__(self, db_path=None):
-        self.db_path = db_path
+        self.db_path = db_path or get_settings().predictions_db
+
 
     def collect(self, source_ip: str) -> dict:
         try:

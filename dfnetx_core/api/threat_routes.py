@@ -91,7 +91,8 @@ class ThreatIngestResponse(BaseModel):
 class ThreatStatusResponse(BaseModel):
     status: str = Field(..., description="Threat engine status")
     rules_loaded: int = Field(..., description="Total rule pack rules loaded")
-    uptime_seconds: float = Field(..., description="Threat engine uptime in seconds")
+    crisis_mode: bool = Field(default=False, description="Whether the engine is in crisis mode")
+    uptime_seconds: float = Field(default=0.0, description="Threat engine uptime in seconds")
 
 @router.post("/events/ingest", response_model=ThreatIngestResponse, summary="Ingest raw event")
 async def ingest_event(request: Request, payload: EventPayload):

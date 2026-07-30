@@ -8,9 +8,46 @@ import sys
 import uuid
 import time
 import logging
+import threading
 from datetime import datetime, timezone
 
 logger = logging.getLogger("dfnetx.threat_engine")
+
+_runtime_profile_lock = threading.Lock()
+_runtime_profile_samples = []
+
+
+def _record_profile_sample(stage: str, duration_ms: float, event_id: str = None, metadata: dict = None) -> None:
+    with _runtime_profile_lock:
+        _runtime_profile_samples.append({
+            "stage": stage,
+            "duration_ms": round(duration_ms, 3),
+            "event_id": event_id,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "metadata": metadata or {},
+        })
+        if len(_runtime_profile_samples) > 400:
+            del _runtime_profile_samples[:-200]
+
+
+def get_runtime_profile_summary(limit: int = 100) -> dict:
+    with _runtime_profile_lock:
+        samples = list(_runtime_profile_samples)[-limit:]
+    by_stage = {}
+    for sample in samples:
+        stage = sample["stage"]
+        entry = by_stage.setdefault(stage, {"count": 0, "total_ms": 0.0, "max_ms": 0.0})
+        entry["count"] += 1
+        entry["total_ms"] += sample["duration_ms"]
+        entry["max_ms"] = max(entry["max_ms"], sample["duration_ms"])
+    summary = {}
+    for stage, values in by_stage.items():
+        summary[stage] = {
+            "count": values["count"],
+            "avg_ms": round(values["total_ms"] / values["count"], 3),
+            "max_ms": round(values["max_ms"], 3),
+        }
+    return summary
 
 from dfnetx_core.threat_engine.rdf_runtime.rdf_loader import RDFLoader
 from dfnetx_core.threat_engine.rules.registry import CRSRegistry as RDFRegistry
@@ -143,9 +180,13 @@ class DfNetXThreatEngine:
                 queue_delay=0.0
             )
 
+        event_id = raw_event.get("event_id") or raw_event.get("id") or raw_event.get("event_hash") or None
+
         # 1. Persist untouched Raw Event (First step of pipeline)
         if db:
+            start_store = time.perf_counter()
             db.store_event(raw_event, source=connector)
+            _record_profile_sample("raw_write", (time.perf_counter() - start_store) * 1000.0, event_id=event_id)
 
         # 2. Inbound schema validation
         is_valid, validation_errors = TelemetryValidator.validate_event(raw_event)
@@ -156,7 +197,9 @@ class DfNetXThreatEngine:
             return []
 
         # 3. Canonical Normalization
+        start_norm = time.perf_counter()
         normalized_event = self.normalizer.normalize(raw_event)
+        _record_profile_sample("normalization", (time.perf_counter() - start_norm) * 1000.0, event_id=event_id)
         if self.metrics_engine:
             self.metrics_engine.inc_normalized()
 
@@ -166,9 +209,35 @@ class DfNetXThreatEngine:
             scef_event = normalized_event.dict_exclude_none()
 
         event_id = scef_event.get("event_id") or raw_event.get("event_id") or raw_event.get("id") or raw_event.get("event_hash")
+        raw_event_id = raw_event.get("event_id") or raw_event.get("id") or raw_event.get("event_hash") or "unknown"
+        queue_msg_id = raw_event.get("_msg_id") or raw_event.get("msg_id") or "unknown"
+        retry_count = raw_event.get("_retry_count", 0)
+        worker_id = raw_event.get("_worker_id") or "unknown"
+        logger.info(
+            "[ThreatEngineTrace] stage=normalize raw_event_id=%s canonical_event_id=%s queue_msg_id=%s worker_id=%s retry_count=%s timestamp=%s",
+            raw_event_id,
+            event_id,
+            queue_msg_id,
+            worker_id,
+            retry_count,
+            datetime.now(timezone.utc).isoformat(),
+        )
 
-        # 4. Store Normalized Event
+        # 4. Store Normalized Event / Skip duplicates
         if db and event_id:
+            start_norm_write = time.perf_counter()
+            if db.has_normalized_event(event_id):
+                logger.info("[ThreatEngineTrace] duplicate_skipped raw_event_id=%s canonical_event_id=%s", raw_event_id, event_id)
+                db.store_audit_log(
+                    module="threat_engine",
+                    event="duplicate_event_skipped",
+                    status="info",
+                    message=f"Skipped duplicate event flow for {event_id}",
+                    execution_time_ms=0.0,
+                )
+                _record_profile_sample("normalized_event_check", (time.perf_counter() - start_norm_write) * 1000.0, event_id=event_id)
+                return []
+
             db.store_normalized_event(
                 event_id=event_id,
                 timestamp=scef_event.get("timestamp"),
@@ -178,9 +247,12 @@ class DfNetXThreatEngine:
                 dest_ip=scef_event.get("destination", {}).get("ip"),
                 payload=scef_event
             )
+            _record_profile_sample("normalized_event_write", (time.perf_counter() - start_norm_write) * 1000.0, event_id=event_id)
 
         # 5. Threat Intelligence Enrichment
+        start_enrich = time.perf_counter()
         scef_event = self.ti_enricher.enrich_event(scef_event)
+        _record_profile_sample("threat_intel", (time.perf_counter() - start_enrich) * 1000.0, event_id=event_id)
 
         if self.metrics_engine:
             self.metrics_engine.inc_enrichments()
@@ -199,9 +271,11 @@ class DfNetXThreatEngine:
             start_rule = time.perf_counter()
             triggered, matched_events = self.executor.execute_rule(event_copy, rule)
             rule_latency = (time.perf_counter() - start_rule) * 1000.0
+            _record_profile_sample("rule_evaluation", rule_latency, event_id=event_id, metadata={"rule_id": rule_id})
 
             # Log every rule evaluation to the Threat Detection Store
             if db:
+                start_detection_write = time.perf_counter()
                 db.store_threat_detection(
                     rule_id=str(rule_id),
                     rule_name=rule_name,
@@ -212,10 +286,24 @@ class DfNetXThreatEngine:
                     reason="Matched rules conditions criteria" if triggered else "Conditions not met",
                     event_id=event_id
                 )
+                _record_profile_sample("detection_write", (time.perf_counter() - start_detection_write) * 1000.0, event_id=event_id, metadata={"rule_id": rule_id})
 
             if triggered:
                 signature_matched = True
+                start_alert_build = time.perf_counter()
                 alert = self._build_alert(rule, event_copy, matched_events)
+                _record_profile_sample("alert_build", (time.perf_counter() - start_alert_build) * 1000.0, event_id=event_id, metadata={"rule_id": rule_id})
+
+                alert.setdefault("_trace", {})
+                alert["_trace"].update({
+                    "raw_event_id": raw_event_id,
+                    "canonical_event_id": event_id,
+                    "queue_msg_id": queue_msg_id,
+                    "worker_id": worker_id,
+                    "retry_count": retry_count,
+                    "correlation_id": alert.get("correlation_id") or alert.get("incident_id") or None,
+                    "prediction_id": alert.get("prediction_id") or None,
+                })
 
                 # Check suppression
                 is_suppressed, reason = self.suppression_engine.should_suppress(alert)
@@ -225,7 +313,9 @@ class DfNetXThreatEngine:
                     if self.metrics_engine:
                         self.metrics_engine.inc_suppressed()
                 else:
+                    start_dispatch = time.perf_counter()
                     triggered_actions = self.dispatcher.dispatch_alert(alert, rule)
+                    _record_profile_sample("dispatch", (time.perf_counter() - start_dispatch) * 1000.0, event_id=event_id, metadata={"rule_id": rule_id})
                     if self.metrics_engine:
                         self.metrics_engine.inc_alerts()
 
@@ -262,6 +352,7 @@ class DfNetXThreatEngine:
 
         # Log pipeline audit summary
         latency_total = (time.perf_counter() - start_total) * 1000.0
+        _record_profile_sample("pipeline_total", latency_total, event_id=event_id)
         if db:
             db.store_audit_log(
                 module="threat_engine",
@@ -389,19 +480,21 @@ class DfNetXThreatEngine:
         mitre_data = rule.get("mitre_mapping") or metadata.get("mitre_mapping") or metadata.get("mitre_attack") or rule.get("mitre_attack") or []
         
         mitre_enrichments = []
-        if mitre_data and isinstance(mitre_data, list) and len(mitre_data) > 0:
-            first_item = mitre_data[0]
-            if isinstance(first_item, dict):
-                mitre_stage = first_item.get("tactic", "Discovery")
-                # Attempt to enrich based on technique ID if present
-                technique_id = first_item.get("technique_id") or first_item.get("technique")
-                if technique_id:
-                    enriched = self.mitre_mapper.enrich(technique_id)
-                    mitre_enrichments.append({"id": technique_id, **enriched})
-            else:
-                mitre_stage = str(first_item)
-                enriched = self.mitre_mapper.enrich(mitre_stage)
-                mitre_enrichments.append({"id": mitre_stage, **enriched})
+        if mitre_data and isinstance(mitre_data, list):
+            for idx, item in enumerate(mitre_data):
+                if isinstance(item, dict):
+                    if idx == 0:
+                        mitre_stage = item.get("tactic", "Discovery")
+                    technique_id = item.get("technique_id") or item.get("technique")
+                    if technique_id:
+                        enriched = self.mitre_mapper.enrich(technique_id)
+                        mitre_enrichments.append({"id": technique_id, **enriched})
+                else:
+                    tech_str = str(item)
+                    if idx == 0:
+                        mitre_stage = tech_str
+                    enriched = self.mitre_mapper.enrich(tech_str)
+                    mitre_enrichments.append({"id": tech_str, **enriched})
 
         category_name = metadata.get("threat_category") or rule.get("threat_category") or mitre_stage
         attacker_context = self.context_manager.update_context(src_ip, category_name, base_risk)
@@ -491,4 +584,5 @@ class DfNetXThreatEngine:
             "status": "healthy",
             "rules_loaded": len(self.registry.get_all_rules()),
             "crisis_mode": self.crisis_controller.get_state().get("active", False),
+            "uptime_seconds": 0.0,
         }

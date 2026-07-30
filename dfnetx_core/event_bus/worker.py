@@ -31,29 +31,42 @@ class IngestionWorker:
         # Configurations
         self.retry_limit = settings.RETRY_COUNT
         self.dlq_enabled = settings.DLQ_ENABLED
-        self.workers_count = settings.QUEUE_WORKERS
+        self.workers_count = max(1, min(int(settings.QUEUE_WORKERS), 4))
         self.ack_timeout = settings.ACK_TIMEOUT
         self.visibility_timeout = settings.VISIBILITY_TIMEOUT
         
         # Internal states
         self.status = STOPPED
-        self._thread: Optional[threading.Thread] = None
+        self._threads: list[threading.Thread] = []
+        self._stats_lock = threading.Lock()
+        self._processed_events = 0
+        self._failed_events = 0
+        self._total_processing_ms = 0.0
+        self._max_processing_ms = 0.0
+        self._max_queue_depth = 0
+        self._last_queue_depth = 0
+        self._last_event_id = None
 
     def start(self) -> None:
         if self.status in (STARTING, RUNNING):
             return
         self.status = STARTING
-        self._thread = threading.Thread(target=self._run_loop, daemon=True, name="ingest-worker")
-        self._thread.start()
-        logger.info("[IngestionWorker] Async consumer thread started in state: STARTING")
+        self._threads = []
+        for idx in range(self.workers_count):
+            thread = threading.Thread(target=self._run_loop, daemon=True, name=f"ingest-worker-{idx}")
+            self._threads.append(thread)
+            thread.start()
+        logger.info("[IngestionWorker] Started %d async consumer threads in state: STARTING", self.workers_count)
 
     def stop(self) -> None:
         if self.status in (DRAINING, STOPPED):
             return
         self.status = DRAINING
         logger.info("[IngestionWorker] Entering DRAINING state to process buffered messages.")
-        if self._thread:
-            self._thread.join(timeout=3.0)
+        for thread in self._threads:
+            if thread.is_alive():
+                thread.join(timeout=3.0)
+        self._threads = []
         self.status = STOPPED
         logger.info("[IngestionWorker] Queue worker changed status to: STOPPED")
 
@@ -66,6 +79,33 @@ class IngestionWorker:
         if self.status == PAUSED:
             self.status = RUNNING
             logger.info("[IngestionWorker] Queue worker status set to: RUNNING")
+
+    def _record_completion(self, processing_ms: float, queue_depth: int, event_id: Optional[str], failed: bool = False) -> None:
+        with self._stats_lock:
+            self._processed_events += 1 if not failed else 0
+            self._failed_events += 1 if failed else 0
+            self._total_processing_ms += processing_ms
+            self._max_processing_ms = max(self._max_processing_ms, processing_ms)
+            self._max_queue_depth = max(self._max_queue_depth, queue_depth)
+            self._last_queue_depth = queue_depth
+            self._last_event_id = event_id
+
+    def get_stats(self) -> dict:
+        with self._stats_lock:
+            avg_processing_ms = round(self._total_processing_ms / self._processed_events, 3) if self._processed_events else 0.0
+            return {
+                "status": self.status,
+                "workers": self.workers_count,
+                "processed_events": self._processed_events,
+                "failed_events": self._failed_events,
+                "avg_processing_ms": avg_processing_ms,
+                "max_processing_ms": round(self._max_processing_ms, 3),
+                "max_queue_depth": self._max_queue_depth,
+                "last_queue_depth": self._last_queue_depth,
+                "last_event_id": self._last_event_id,
+                "queue_length": self.queue.size(),
+                "queue_stats": self.queue.stats(),
+            }
 
     def _run_loop(self) -> None:
         from dfnetx_core.event_bus.bus import EventPublisher
@@ -89,6 +129,11 @@ class IngestionWorker:
                     continue
 
                 event_id = msg.get("event_id") or msg.get("_msg_id") or "unknown"
+                msg.setdefault("_worker_id", f"worker-{threading.get_ident()}")
+                queue_depth = self.queue.size()
+                self._max_queue_depth = max(self._max_queue_depth, queue_depth)
+                self._last_queue_depth = queue_depth
+                msg.setdefault("_retry_count", 0)
                 connector = (
                     msg.get("connector")
                     or msg.get("source_type")
@@ -96,9 +141,20 @@ class IngestionWorker:
                     or "generic"
                 )
 
+                logger.info(
+                    "[EventBusTrace] stage=receive worker_id=%s queue_msg_id=%s raw_event_id=%s retry_count=%s",
+                    msg.get("_worker_id"),
+                    msg.get("_msg_id") or "unknown",
+                    event_id,
+                    msg.get("_retry_count", 0),
+                )
+
                 try:
+                    start_time = time.perf_counter()
                     # Pass event through the full threat engine pipeline
                     alerts = self.threat_engine.process_scef_event(msg)
+                    processing_ms = (time.perf_counter() - start_time) * 1000.0
+                    self._record_completion(processing_ms, self.queue.size(), event_id, failed=False)
 
                     # Process alerts generated
                     for alert in alerts:
@@ -153,6 +209,7 @@ class IngestionWorker:
 
                 except Exception as eval_err:
                     logger.warning("[IngestionWorker] Processing failed on event %s: %s", event_id, eval_err)
+                    self._record_completion(0.0, self.queue.size(), event_id, failed=True)
                     
                     # Retry logic implementation
                     retries = msg.get("_retry_count", 0) + 1

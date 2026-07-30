@@ -108,7 +108,18 @@ class ReportBuilder:
         # Resolve affected host from threat findings for response collection
         affected_host = "unknown"
         if threat_findings:
-            affected_host = threat_findings[0].get("affected_host", "unknown")
+            for tf in threat_findings:
+                candidate = (
+                    tf.get("affected_host")
+                    or tf.get("destination_host")
+                    or tf.get("destination_ip")
+                    or tf.get("dest_ip")
+                    or tf.get("dst_ip")
+                    or tf.get("dest_hostname")
+                )
+                if candidate and candidate != "unknown":
+                    affected_host = candidate
+                    break
             
         try:
             response_findings = self.resp_coll.collect(source_ip, affected_host) or {}
@@ -201,6 +212,7 @@ class ReportBuilder:
             "severity": severity,
             "source_ip": source_ip,
             "destination_host": affected_host,
+            "destination_ip": affected_host,
             "attacker_origin": attacker_origin,
             "first_seen": first_seen,
             "last_seen": last_seen,

@@ -2,6 +2,7 @@
  * DfNetX V10 Dashboard — API & Formatting Helper Module
  */
 const API_BASE = '/api/v1/dashboard';
+const KNOWLEDGE_API_BASE = '/api/v1/knowledge';
 
 // Auth Token Helper
 function getAuthToken() {
@@ -24,13 +25,31 @@ async function apiFetch(url, options = {}) {
         options.headers['Authorization'] = `Bearer ${token}`;
     }
     const res = await fetch(url, options);
-    
+
     // Check for auth failure
     if (res.status === 401 || res.status === 403) {
         showAuthModal();
     }
-    
+
     return res;
+}
+
+async function readJsonResponse(res, fallbackMessage = 'Request failed') {
+    if (!res.ok) {
+        let detail = fallbackMessage;
+        try {
+            detail = await res.text();
+        } catch (err) {
+            detail = fallbackMessage;
+        }
+        throw new Error(detail || `${fallbackMessage} (${res.status})`);
+    }
+
+    try {
+        return await res.json();
+    } catch (err) {
+        return {};
+    }
 }
 
 function showAuthModal() {

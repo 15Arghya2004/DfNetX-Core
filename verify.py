@@ -564,7 +564,7 @@ def run():
         root_cause=None if r.status_code in (400,422) else f"Expected rejection, got {r.status_code}")
 
     # No timestamp
-    r_bad, ms_bad = api("post", "/events/ingest", json={"event": gen_no_timestamp()})
+    r_bad, ms_bad = api("post", "/threat/events/ingest", json={"event": gen_no_timestamp()})
     log("NEG-3: Missing timestamp → 422", r_bad.status_code == 422,
         f"HTTP {r_bad.status_code}", ms_bad)
 

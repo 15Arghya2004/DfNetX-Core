@@ -42,6 +42,7 @@ class ReportStore:
             """)
             conn.execute("CREATE INDEX IF NOT EXISTS idx_inc_source_ip ON incidents(source_ip)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_inc_status ON incidents(status)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_inc_created_at ON incidents(created_at DESC)")
             conn.commit()
         finally:
             conn.close()
@@ -103,17 +104,20 @@ class ReportStore:
         finally:
             conn.close()
 
-    def get_all_incidents(self) -> list:
+    def get_all_incidents(self, limit: int = 50) -> list:
         conn = self._connect()
         try:
-            rows = conn.execute("SELECT * FROM incidents ORDER BY created_at DESC").fetchall()
+            rows = conn.execute("""
+                SELECT incident_id, source_ip, severity, destination_host, attacker_origin, 
+                       first_seen, last_seen, status, assigned_analyst, resolution_notes, created_at 
+                FROM incidents 
+                ORDER BY created_at DESC 
+                LIMIT ?
+            """, (limit,)).fetchall()
             incidents = []
             for row in rows:
                 d = dict(row)
-                try:
-                    d["report_data"] = json.loads(d["report_json"])
-                except Exception:
-                    d["report_data"] = {}
+                d["report_data"] = {}
                 incidents.append(d)
             return incidents
         finally:

@@ -7,6 +7,7 @@ Delegates source format detection and maps events to CanonicalEvent schema.
 import logging
 from typing import Optional, Dict, Callable
 from dfnetx_core.normalization.schema import CanonicalEvent
+from dfnetx_core.normalization.validator import TelemetryValidator
 from dfnetx_core.normalization.plugins import (
     normalize_wazuh,
     normalize_sysmon,
@@ -50,7 +51,11 @@ class NormalizerRegistry:
         
         normalizer = self._plugins.get(source, normalize_generic)
         try:
-            return normalizer(raw)
+            evt = normalizer(raw)
+            event_id = TelemetryValidator.extract_event_id(raw)
+            if event_id:
+                evt.event_id = str(event_id)
+            return evt
         except Exception as e:
             logger.error(f"[NormalizerRegistry] Error normalizing {source} event: {e}")
             return CanonicalEvent(raw_event=raw)
