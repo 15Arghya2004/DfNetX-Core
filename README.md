@@ -1,6 +1,8 @@
-# DfNetX V10 — Enterprise Unified SOC/XDR Platform
+# DfNetX [V10]
 
-> **DfNetX** is a production-grade, open-source Security Operations Center (SOC) and Extended Detection & Response (XDR) platform. It integrates a real-time event ingestion pipeline, signature-based and ML-powered threat detection, automated SOAR response, AI-generated investigation reports, and a live browser dashboard — all deployable with a single `docker compose up` command.
+## Autonomous Security Orchestration & Response Platform
+
+> **DfNetX [V10]** is an autonomous Security Orchestration & Response (SOAR) platform engineered to unify threat detection, telemetry correlation, automated investigation, and response orchestration across modern security infrastructures. Powered by DfNetX Core, DfNetX integrates multiple security data sources, behavioral analytics, machine learning, and intelligent response workflows into a centralized operational environment for real-time cyber defense.
 
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -11,8 +13,10 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 [![Tests](https://img.shields.io/badge/Tests-22%2F22%20Passing-brightgreen?style=flat-square)](#testing)
 
+### Platform Overview Dashboard
+
 <p align="center">
-  <img src="docs/screenshots/dashboard.png" width="100%">
+  <img src="docs/screenshots/overview-dashboard.png" width="100%">
 </p>
 
 ## Key Highlights
@@ -37,6 +41,7 @@
 - [Detection Pipeline](#detection-pipeline)
 - [Machine Learning Pipeline](#machine-learning-pipeline)
 - [Docker Deployment](#docker-deployment)
+- [Dashboard Gallery](#dashboard-gallery)
 - [Feature Matrix](#feature-matrix)
 - [Technology Stack](#technology-stack)
 - [Directory Structure](#directory-structure)
@@ -54,7 +59,7 @@
 
 ---
 
-## Why DfNetX?
+## Overview
 
 ### The Problem
 
@@ -265,6 +270,20 @@ docker compose down -v                   # Stop and remove volumes
 ### Scaffolded Extensions
 
 The compose file includes ready-to-uncomment definitions for: Prometheus, Grafana, Elasticsearch, Kibana, and Zeek.
+
+---
+
+## Dashboard Gallery
+
+<p align="center">
+  <img src="docs/screenshots/live-alerts.png" width="49%">
+  <img src="docs/screenshots/investigations.png" width="49%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/threat-intel-ioc.png" width="49%">
+  <img src="docs/screenshots/investigation-report.png" width="49%">
+</p>
 
 ---
 
@@ -859,4 +878,4 @@ MIT License. See [LICENSE](LICENSE) for the full text.
 
 ---
 
-*DfNetX — Autonomous Security Orchestration & Response Platform*
+*DfNetX [V10] — Autonomous Security Orchestration & Response Platform Powered by DfNetX Core*
