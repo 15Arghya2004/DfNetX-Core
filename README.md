@@ -1,6 +1,8 @@
-# DfNetX V10 — Enterprise Unified SOC/XDR Platform
+# DfNetX - Autonimous Security Orchestration & Response Platform
 
-> **DfNetX** is a production-grade, open-source Security Operations Center (SOC) and Extended Detection & Response (XDR) platform. It integrates a real-time event ingestion pipeline, signature-based and ML-powered threat detection, automated SOAR response, AI-generated investigation reports, and a live browser dashboard — all deployable with a single `docker compose up` command.
+> DfNetX is an autonomous Security Orchestration & Response (SOAR) platform engineered to unify threat detection, telemetry correlation, automated investigation, and response orchestration across modern security infrastructures.
+
+Designed with a modular and scalable architecture, DfNetX integrates multiple security data sources, behavioral analytics, machine learning, and intelligent response workflows into a centralized operational environment for real-time cyber defense.
 
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
