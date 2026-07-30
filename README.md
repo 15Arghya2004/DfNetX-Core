@@ -1,8 +1,6 @@
-# DfNetX - Autonimous Security Orchestration & Response Platform
+# DfNetX V10 — Enterprise Unified SOC/XDR Platform
 
-> DfNetX is an autonomous Security Orchestration & Response (SOAR) platform engineered to unify threat detection, telemetry correlation, automated investigation, and response orchestration across modern security infrastructures.
-
-Designed with a modular and scalable architecture, DfNetX integrates multiple security data sources, behavioral analytics, machine learning, and intelligent response workflows into a centralized operational environment for real-time cyber defense.
+> **DfNetX** is a production-grade, open-source Security Operations Center (SOC) and Extended Detection & Response (XDR) platform. It integrates a real-time event ingestion pipeline, signature-based and ML-powered threat detection, automated SOAR response, AI-generated investigation reports, and a live browser dashboard — all deployable with a single `docker compose up` command.
 
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -13,27 +11,43 @@ Designed with a modular and scalable architecture, DfNetX integrates multiple se
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 [![Tests](https://img.shields.io/badge/Tests-22%2F22%20Passing-brightgreen?style=flat-square)](#testing)
 
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" width="100%">
+</p>
+
+## Key Highlights
+
+- **Autonomous SOAR Platform** — Automated response playbooks (`block_ip`, `isolate_host`, `notify_analyst`) with simulation mode and persistent audit logging
+- **Multi-source Threat Correlation** — Real-time telemetry correlation across network IDS (Suricata), endpoint EDR (Wazuh), Sysmon, Zeek, and generic SIEM sources
+- **Signature + Behaviour + ML Detection** — Multi-layered detection pipeline combining signature rules, behavioural baselines, statistical anomaly scoring, and ML risk regression
+- **Online Machine Learning** — Embedded MLOps pipeline using online Stochastic Gradient Descent (SGD) with real-time model retraining from analyst feedback
+- **MITRE ATT&CK Mapping** — Automatic technique, tactic, and kill-chain stage annotation for every alert and correlated incident
+- **Explainable AI** — Linear SHAP-like feature attributions providing top-3 risk drivers for transparent analyst triage
+- **Investigation Automation** — AI-generated threat narratives, attack timelines, and remediation recommendations via GPT-4o or Gemini 1.5 Flash
+- **Docker-based Deployment** — 8-container microservice topology deployable with a single `docker compose up` command
+- **REST + WebSocket APIs** — Comprehensive REST API (40+ endpoints) with 3-tier RBAC and a 2-second real-time WebSocket live stream
+- **Real-time Dashboard** — Interactive browser SPA with chart widgets, alert feeds, investigation studio, and MITRE ATT&CK heatmap
+
 ---
 
 ## Table of Contents
 
-- [Why DfNetX?](#why-dfnetx)
-- [Architecture Overview](#architecture-overview)
+- [Overview](#overview)
+- [Platform Architecture](#platform-architecture)
+- [Detection Pipeline](#detection-pipeline)
+- [Machine Learning Pipeline](#machine-learning-pipeline)
+- [Docker Deployment](#docker-deployment)
 - [Feature Matrix](#feature-matrix)
 - [Technology Stack](#technology-stack)
 - [Directory Structure](#directory-structure)
 - [Quick Start](#quick-start)
 - [Installation](#installation)
 - [Configuration](#configuration)
-- [Docker Deployment](#docker-deployment)
 - [API Overview](#api-overview)
-- [Detection Pipeline](#detection-pipeline)
-- [Machine Learning Pipeline](#machine-learning-pipeline)
 - [Security Model](#security-model)
 - [Performance](#performance)
 - [Testing](#testing)
 - [Roadmap](#roadmap)
-- [Diagrams](#diagrams)
 - [Contributing](#contributing)
 - [License](#license)
 - [Acknowledgements](#acknowledgements)
@@ -44,7 +58,7 @@ Designed with a modular and scalable architecture, DfNetX integrates multiple se
 
 ### The Problem
 
-Modern SOCs face a critical tooling paradox. Enterprise-grade SIEM and XDR platforms (Splunk, Elastic Security, Microsoft Sentinel, CrowdStrike) are expensive and opaque. Open-source alternatives — Suricata, Wazuh, MISP — exist as **disconnected islands**. Security analysts manually correlate events across multiple dashboards, triage thousands of low-quality alerts, and write investigation reports by hand. This produces:
+Modern Security Operations Centers (SOCs) face a critical tooling paradox. Enterprise-grade SIEM and XDR platforms (Splunk, Elastic Security, Microsoft Sentinel, CrowdStrike) are expensive and opaque. Open-source alternatives — Suricata, Wazuh, MISP — exist as **disconnected islands**. Security analysts manually correlate events across multiple dashboards, triage thousands of low-quality alerts, and write investigation reports by hand. This produces:
 
 - **Alert fatigue** — thousands of uncorrelated alerts without prioritised incident views
 - **MTTD measured in days**, not minutes
@@ -65,36 +79,15 @@ DfNetX is the **unifying intelligence layer** above raw detection tools:
 
 ---
 
-## Architecture Overview
+## Platform Architecture
+
+DfNetX employs a high-throughput, event-driven architecture designed to process, enrich, and correlate security events in real-time. Built around an internal SQLite-backed pub/sub messaging bus, the core engine orchestrates ingestion, multi-layered threat detection, online machine learning, attack path forecasting, and automated response within a unified operational environment.
+
+<p align="center">
+  <img src="docs/diagrams/architecture-overview.png" width="100%">
+</p>
 
 DfNetX is an **event-driven microservice mesh** orchestrated by Docker Compose. Core intelligence runs inside a single Python process (`dfnetx-core`) as concurrent background threads communicating through an internal SQLite pub/sub event bus — no external broker required.
-
-```
-+-------------------------------------------------------------------------+
-|                    DFNETX PLATFORM TOPOLOGY                            |
-|                                                                         |
-|  +----------+   +------------+   +--------------------------------+    |
-|  | DVWA App |-->| Suricata   |-->| suricata-collector             |    |
-|  | (Target) |   | IDS Sidecar|   | (tail eve.json -> HTTP POST)  |    |
-|  +----------+   +------------+   +----------------+---------------+    |
-|                                                   |                     |
-|  +----------+   +------------+   +---------------v---------------+    |
-|  |  Wazuh   |-->|  Wazuh     |-->| wazuh-collector               |    |
-|  |  Agents  |   |  Manager   |   | (tail alerts.json -> POST)    |    |
-|  +----------+   +------------+   +----------------+---------------+    |
-|                                                   |                     |
-|                                  +----------------v---------------+    |
-|  Browser <--> Nginx Dashboard -> |   DFNETX CORE  (FastAPI)      |    |
-|  REST + WebSocket                |                                |    |
-|                                  |  Threat Engine (Rules+ML)      |    |
-|                                  |  Correlation Engine (5min win) |    |
-|                                  |  ML Engine (Online SGD)        |    |
-|                                  |  Prediction Engine (Markov)    |    |
-|                                  |  SOAR Engine (4-worker async)  |    |
-|                                  |  Investigation Studio (AI)     |    |
-|                                  +--------------------------------+    |
-+-------------------------------------------------------------------------+
-```
 
 ### Internal Event Bus Topics
 
@@ -104,6 +97,174 @@ DfNetX is an **event-driven microservice mesh** orchestrated by Docker Compose. 
 | `events.alerts` | Threat Engine | Correlation Engine, Prediction Engine |
 | `incidents.correlated` | Correlation Engine | Investigation Studio, SOAR Engine, ML Engine |
 | `soar.trigger` | SOAR Engine | SOAR Worker pool (4 threads) |
+
+---
+
+## Detection Pipeline
+
+Events entering DfNetX progress through a rigid 6-stage lifecycle — from raw telemetry ingestion and schema validation to normalisation, enrichment, multi-layered detection, and automated alert publication. High-volume alerts are correlated within sliding time windows to construct actionable incident graphs.
+
+<p align="center">
+  <img src="docs/diagrams/detection-pipeline.png" width="100%">
+</p>
+
+Every inbound event is processed through six sequential stages within the `DfNetXThreatEngine`:
+
+```
+STAGE 1 - RAW INGEST
+  Collector POSTs raw log to /api/v1/threat/events/ingest
+  Source type auto-detected (suricata | wazuh | generic)
+  Collector health heartbeat updated in events.db
+
+STAGE 2 - SCHEMA VALIDATION
+  TelemetryValidator checks required fields and types
+  Invalid events routed to Dead Letter Queue (DLQ)
+  Audit log entry written for every rejected event
+
+STAGE 3 - CANONICAL NORMALISATION
+  Source-specific plugin normalises to CanonicalEvent Pydantic schema
+  Supported sources: Wazuh, Suricata, Sysmon, Zeek, Generic SIEM
+  All 17 typed fields populated (source, destination, user, process, etc.)
+
+STAGE 4 - ENRICHMENT
+  MITRE technique ID mapped to tactic and kill-chain stage
+  Threat intel connectors queried (AbuseIPDB, VirusTotal, GeoIP, Shodan)
+  IOC repository cross-referenced for known malicious indicators
+
+STAGE 5 - THREAT DETECTION
+  Suppression check (IP whitelist / maintenance window)
+  Signature rule evaluation (equals, contains, greater_than, regex, sequence)
+  Behavioural detector evaluates baseline deviation
+  Anomaly detector scores statistical outliers
+  ML Engine: 26-feature extraction -> risk score + threat category + explainability
+  Threshold engine: time-windowed count-based alert correlation
+  Sequence engine: ordered event sequence matching
+  Attack chain engine: multi-source incident correlation
+
+STAGE 6 - ALERT GENERATION AND PUBLICATION
+  Alert written to events.db alerts table
+  Alert published to EventBus on events.alerts topic
+  Subscribers triggered: PredictionEngine, CorrelationEngine
+```
+
+### Correlation and Incident Promotion
+
+The `CorrelationEngine` promotes alert buckets to correlated incidents when:
+- Alert count >= 3 from the same source IP within a 5-minute sliding window, or
+- Suricata + Wazuh alerts from the same attacker appear in the same bucket (multi-source correlation)
+
+Promoted incidents trigger: ML Engine enrichment, AI Investigation Studio, and SOAR Engine.
+
+---
+
+## Machine Learning Pipeline
+
+DfNetX incorporates a continuous, embedded MLOps pipeline featuring real-time risk scoring, threat category classification, and online model updating. By leveraging real-time Stochastic Gradient Descent (SGD) and analyst feedback at incident resolution, detection models dynamically adapt to new threat vectors with automated drift monitoring and checkpoint rollback capabilities.
+
+<p align="center">
+  <img src="docs/diagrams/ml-pipeline.png" width="100%">
+</p>
+
+DfNetX implements an embedded MLOps pipeline with online learning. No batch jobs, no data lake, no external MLflow server required.
+
+### Feature Engineering (26 Features)
+
+```
+Severity Features   : severity_score (normalised 0.0-1.0)
+Protocol Features   : is_tcp, is_udp, is_icmp, is_http (one-hot encoded)
+Network Features    : src_port_normalized, dst_port_normalized
+Asset Features      : asset_criticality (from enrichment metadata)
+Historical Features : historical_alert_count, average_historical_risk
+Reputation Features : reputation_score (from AbuseIPDB / VirusTotal)
+MITRE Tactic Flags  : tactic_Reconnaissance ... tactic_Impact (14 binary flags)
+```
+
+### Model Architecture
+
+| Model | Algorithm | Output |
+|---|---|---|
+| Risk Scorer | Online Ridge SGD Regression | Risk score 0-100 |
+| Threat Classifier | Online Logistic SGD Multiclass | Threat category label |
+| Anomaly Detector | Online statistical streaming detector | Anomaly score |
+| Attack Predictor | Markov chain transition model | Next kill-chain stage |
+
+### MLOps Lifecycle
+
+```
+Model bootstrapped at v1.0.0 on first startup
+         |
+         v
+Live events -> Feature extraction -> Inference -> Results to UI + explainability
+         |
+         v
+Analyst closes incident -> Labeled sample submitted to learning queue
+         |
+         v
+OnlineLearningWorker (background thread) dequeues sample
+         |
+         +-- Clone active model state (serialised deep copy)
+         +-- Apply SGD weight update (train_step)
+         +-- Evaluate on validation cache (last 200 samples)
+         +-- If accuracy improves: promote candidate, write checkpoint
+         +-- If accuracy drops:    rollback to previous checkpoint
+```
+
+All versions registered in `registry.db` with algorithm, feature schema hash, accuracy metrics, checkpoint path, deployment state, and promotion audit trail.
+
+---
+
+## Docker Deployment
+
+The platform is containerized using Docker Compose into an 8-service topology designed for modular isolation and security. Target attack environments and vulnerability scanners operate on dedicated bridge networks with strict communication boundaries, protecting internal platform services while ensuring seamless telemetry collection.
+
+<p align="center">
+  <img src="docs/diagrams/docker-deployment.png" width="100%">
+</p>
+
+### Container Topology
+
+| Container | Image | Purpose | Port |
+|---|---|---|---|
+| `dfnetx-dvwa-db` | `mysql:5.7` | DVWA database (isolated network) | internal |
+| `dfnetx-dvwa` | `ghcr.io/digininja/dvwa:latest` | Vulnerable web attack target | 8080 |
+| `dfnetx-suricata` | `jasonish/suricata:latest` | Passive IDS sidecar on DVWA namespace | — |
+| `dfnetx-wazuh` | `wazuh/wazuh-manager:4.7.5` | EDR event aggregation | 55000 |
+| `dfnetx-core` | `dfnetx-core:v10` | FastAPI SOC intelligence platform | 8000 |
+| `dfnetx-suricata-collector` | `dfnetx-core:v10` | Tails eve.json and forwards to core | — |
+| `dfnetx-wazuh-collector` | `dfnetx-core:v10` | Tails alerts.json and forwards to core | — |
+| `dfnetx-dashboard` | `nginx:alpine` | Dashboard UI and API reverse proxy | 80 |
+
+### Network Segmentation
+
+```
+dvwa-net    (172.21.0.0/16)  -- DVWA app and MySQL (isolated from SOC)
+dfnetx-net (172.20.0.0/16)  -- Core, collectors, Wazuh, Nginx
+```
+
+Suricata shares the DVWA network namespace (`network_mode: service:dvwa`) to capture all target traffic without requiring host network mode.
+
+### Memory Limits
+
+| Container | Limit |
+|---|---|
+| `dfnetx-core` | 2 GB |
+| `dfnetx-wazuh` | 1 GB |
+| `dfnetx-dvwa-db` | 512 MB |
+| All collectors and dashboard | 256 MB each |
+
+### Secrets Management
+
+Credentials are mounted at container runtime from `secrets/` via Docker Compose Secrets into `/run/secrets/` inside each container. No secrets appear in environment variable definitions, Dockerfile layers, or image build history.
+
+```bash
+docker compose ps                         # View container status
+docker compose logs -f dfnetx-core      # Follow core engine logs
+docker compose down -v                   # Stop and remove volumes
+```
+
+### Scaffolded Extensions
+
+The compose file includes ready-to-uncomment definitions for: Prometheus, Grafana, Elasticsearch, Kibana, and Zeek.
 
 ---
 
@@ -298,8 +459,8 @@ mini-soc-defense-platform/
 ### 1. Clone and Configure
 
 ```bash
-git clone https://github.com/your-org/dfnetx-soc-platform.git
-cd dfnetx-soc-platform
+git clone https://github.com/15Arghya2004/mini-soc-defense-platform.git
+cd mini-soc-defense-platform
 cp .env.example .env
 ```
 
@@ -400,55 +561,6 @@ Copy `.env.example` to `.env`. Key variables:
 | `LOG_LEVEL` | `INFO` | Application log verbosity |
 | `HOST` | `0.0.0.0` | Uvicorn bind address |
 | `PORT` | `8000` | Uvicorn listen port |
-
----
-
-## Docker Deployment
-
-### Container Topology
-
-| Container | Image | Purpose | Port |
-|---|---|---|---|
-| `dfnetx-dvwa-db` | `mysql:5.7` | DVWA database (isolated network) | internal |
-| `dfnetx-dvwa` | `ghcr.io/digininja/dvwa:latest` | Vulnerable web attack target | 8080 |
-| `dfnetx-suricata` | `jasonish/suricata:latest` | Passive IDS sidecar on DVWA namespace | — |
-| `dfnetx-wazuh` | `wazuh/wazuh-manager:4.7.5` | EDR event aggregation | 55000 |
-| `dfnetx-core` | `dfnetx-core:v10` | FastAPI SOC intelligence platform | 8000 |
-| `dfnetx-suricata-collector` | `dfnetx-core:v10` | Tails eve.json and forwards to core | — |
-| `dfnetx-wazuh-collector` | `dfnetx-core:v10` | Tails alerts.json and forwards to core | — |
-| `dfnetx-dashboard` | `nginx:alpine` | Dashboard UI and API reverse proxy | 80 |
-
-### Network Segmentation
-
-```
-dvwa-net    (172.21.0.0/16)  -- DVWA app and MySQL (isolated from SOC)
-dfnetx-net (172.20.0.0/16)  -- Core, collectors, Wazuh, Nginx
-```
-
-Suricata shares the DVWA network namespace (`network_mode: service:dvwa`) to capture all target traffic without requiring host network mode.
-
-### Memory Limits
-
-| Container | Limit |
-|---|---|
-| `dfnetx-core` | 2 GB |
-| `dfnetx-wazuh` | 1 GB |
-| `dfnetx-dvwa-db` | 512 MB |
-| All collectors and dashboard | 256 MB each |
-
-### Secrets Management
-
-Credentials are mounted at container runtime from `secrets/` via Docker Compose Secrets into `/run/secrets/` inside each container. No secrets appear in environment variable definitions, Dockerfile layers, or image build history.
-
-```bash
-docker compose ps                         # View container status
-docker compose logs -f dfnetx-core      # Follow core engine logs
-docker compose down -v                   # Stop and remove volumes
-```
-
-### Scaffolded Extensions
-
-The compose file includes ready-to-uncomment definitions for: Prometheus, Grafana, Elasticsearch, Kibana, and Zeek.
 
 ---
 
@@ -564,107 +676,6 @@ Server pushes every 2 seconds:
 ```
 
 Interactive API documentation is available at `http://localhost:8000/docs` when running.
-
----
-
-## Detection Pipeline
-
-Every inbound event is processed through six sequential stages within the `DfNetXThreatEngine`:
-
-```
-STAGE 1 - RAW INGEST
-  Collector POSTs raw log to /api/v1/threat/events/ingest
-  Source type auto-detected (suricata | wazuh | generic)
-  Collector health heartbeat updated in events.db
-
-STAGE 2 - SCHEMA VALIDATION
-  TelemetryValidator checks required fields and types
-  Invalid events routed to Dead Letter Queue (DLQ)
-  Audit log entry written for every rejected event
-
-STAGE 3 - CANONICAL NORMALISATION
-  Source-specific plugin normalises to CanonicalEvent Pydantic schema
-  Supported sources: Wazuh, Suricata, Sysmon, Zeek, Generic SIEM
-  All 17 typed fields populated (source, destination, user, process, etc.)
-
-STAGE 4 - ENRICHMENT
-  MITRE technique ID mapped to tactic and kill-chain stage
-  Threat intel connectors queried (AbuseIPDB, VirusTotal, GeoIP, Shodan)
-  IOC repository cross-referenced for known malicious indicators
-
-STAGE 5 - THREAT DETECTION
-  Suppression check (IP whitelist / maintenance window)
-  Signature rule evaluation (equals, contains, greater_than, regex, sequence)
-  Behavioural detector evaluates baseline deviation
-  Anomaly detector scores statistical outliers
-  ML Engine: 26-feature extraction -> risk score + threat category + explainability
-  Threshold engine: time-windowed count-based alert correlation
-  Sequence engine: ordered event sequence matching
-  Attack chain engine: multi-source incident correlation
-
-STAGE 6 - ALERT GENERATION AND PUBLICATION
-  Alert written to events.db alerts table
-  Alert published to EventBus on events.alerts topic
-  Subscribers triggered: PredictionEngine, CorrelationEngine
-```
-
-### Correlation and Incident Promotion
-
-The `CorrelationEngine` promotes alert buckets to correlated incidents when:
-- Alert count >= 3 from the same source IP within a 5-minute sliding window, or
-- Suricata + Wazuh alerts from the same attacker appear in the same bucket (multi-source correlation)
-
-Promoted incidents trigger: ML Engine enrichment, AI Investigation Studio, and SOAR Engine.
-
----
-
-## Machine Learning Pipeline
-
-DfNetX implements an embedded MLOps pipeline with online learning. No batch jobs, no data lake, no external MLflow server required.
-
-### Feature Engineering (26 Features)
-
-```
-Severity Features   : severity_score (normalised 0.0-1.0)
-Protocol Features   : is_tcp, is_udp, is_icmp, is_http (one-hot encoded)
-Network Features    : src_port_normalized, dst_port_normalized
-Asset Features      : asset_criticality (from enrichment metadata)
-Historical Features : historical_alert_count, average_historical_risk
-Reputation Features : reputation_score (from AbuseIPDB / VirusTotal)
-MITRE Tactic Flags  : tactic_Reconnaissance ... tactic_Impact (14 binary flags)
-```
-
-### Model Architecture
-
-| Model | Algorithm | Output |
-|---|---|---|
-| Risk Scorer | Online Ridge SGD Regression | Risk score 0-100 |
-| Threat Classifier | Online Logistic SGD Multiclass | Threat category label |
-| Anomaly Detector | Online statistical streaming detector | Anomaly score |
-| Attack Predictor | Markov chain transition model | Next kill-chain stage |
-
-### MLOps Lifecycle
-
-```
-Model bootstrapped at v1.0.0 on first startup
-         |
-         v
-Live events -> Feature extraction -> Inference -> Results to UI + explainability
-         |
-         v
-Analyst closes incident -> Labeled sample submitted to learning queue
-         |
-         v
-OnlineLearningWorker (background thread) dequeues sample
-         |
-         +-- Clone active model state (serialised deep copy)
-         +-- Apply SGD weight update (train_step)
-         +-- Evaluate on validation cache (last 200 samples)
-         +-- If accuracy improves: promote candidate, write checkpoint
-         +-- If accuracy drops:    rollback to previous checkpoint
-```
-
-All versions registered in `registry.db` with algorithm, feature schema hash, accuracy metrics, checkpoint path, deployment state, and promotion audit trail.
 
 ---
 
@@ -794,27 +805,13 @@ ML Engine unit tests: **7/7 passing**.
 
 ---
 
-## Diagrams
-
-Architecture diagrams are stored in the `docs/` directory. See [`docs/DIAGRAM_SPECIFICATIONS.md`](docs/DIAGRAM_SPECIFICATIONS.md) for complete image generation specifications.
-
-| Diagram | File |
-|---|---|
-| Architecture Overview (hero) | `docs/architecture_overview.png` |
-| Detection Pipeline | `docs/detection_pipeline.png` |
-| ML Pipeline | `docs/ml_pipeline.png` |
-| Docker Deployment | `docs/deployment_diagram.png` |
-| Authentication Flow | `docs/auth_flow.png` |
-
----
-
 ## Contributing
 
 ### Development Setup
 
 ```bash
-git clone https://github.com/your-org/dfnetx-soc-platform.git
-cd dfnetx-soc-platform
+git clone https://github.com/15Arghya2004/mini-soc-defense-platform.git
+cd mini-soc-defense-platform
 pip install -r requirements.txt
 pip install pytest pytest-asyncio httpx
 python validation/test_dfnetx_v8.py    # Must pass before making changes
@@ -862,4 +859,4 @@ MIT License. See [LICENSE](LICENSE) for the full text.
 
 ---
 
-*DfNetX V10 — Where intelligence meets operations.*
+*DfNetX — Autonomous Security Orchestration & Response Platform*
