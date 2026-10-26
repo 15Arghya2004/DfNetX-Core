@@ -352,3 +352,71 @@ def test_ws_origin_allowlist_setting(client, monkeypatch):
     monkeypatch.setenv("DFNETX_WS_ALLOWED_ORIGINS", "https://soc.example.com, https://other.example")
     assert _ws_accepted(client, url, headers={"Origin": "https://soc.example.com"})
     assert _ws_rejected(client, url, headers={"Origin": "https://evil.example"})
+
+
+# ── H1 / L4 / L10: dashboard output encoding, no inline handlers, CSP + SRI ──
+
+DASHBOARD = os.path.join(REPO_ROOT, "dashboard")
+
+
+def _read(rel):
+    with open(os.path.join(DASHBOARD, rel), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def test_dashboard_has_no_inline_event_handlers():
+    html = _read("index.html")
+    assert not re.search(r"\son[a-z]+\s*=", html, re.I), "inline on* handler in index.html"
+    for js in ("js/dashboard.js", "js/ws.js", "js/api.js", "js/charts.js"):
+        assert not re.search(r"\son[a-z]+\s*=\s*[\"']", _read(js)), f"inline on* handler generated in {js}"
+    assert "<script>" not in html.replace(" ", ""), "inline <script> block in index.html"
+
+
+def test_chart_js_is_pinned_with_sri():
+    html = _read("index.html")
+    m = re.search(r'<script src="(https://cdn\.jsdelivr\.net/[^"]+)"\s+integrity="(sha384-[A-Za-z0-9+/=]+)"', html)
+    assert m, "Chart.js must be loaded with an integrity attribute"
+    assert "@4.4.1/" in m.group(1)
+    from dfnetx_core.security.headers import CHART_JS_URL
+    assert m.group(1) == CHART_JS_URL
+
+
+# Field names that carry API/telemetry data into the alert, timeline, modal and
+# feed renderers listed in the audit. Each interpolation must be wrapped.
+_UNTRUSTED_FIELDS = (
+    "source_ip", "affected_host", "rule_name", "label", "incident_id", "status",
+    "assigned_analyst", "action_id", "action_type", "target", "mode", "technique_id",
+    "predicted_stage", "current_stage", "campaign", "alert_id", "kind",
+)
+
+
+def test_dashboard_templates_escape_untrusted_fields():
+    offenders = []
+    for js in ("js/dashboard.js", "js/ws.js"):
+        for n, line in enumerate(_read(js).splitlines(), 1):
+            for expr in re.findall(r"\$\{([^}]*)\}", line):
+                if any(re.search(rf"\.{f}\b", expr) for f in _UNTRUSTED_FIELDS):
+                    if not re.match(r"\s*(escapeHtml|encodeURIComponent|getSeverityTag|getSourceTag|formatDateTime|formatTime)\(", expr) \
+                            and "escapeHtml(" not in expr:
+                        if "showToast" in line or "setTxt" in line:
+                            continue  # rendered with textContent
+                        if re.search(r"\?\s*'[^']*'\s*:\s*'[^']*'\s*$", expr):
+                            continue  # ternary that only yields string literals
+                        offenders.append(f"{js}:{n}: ${{{expr}}}")
+    assert offenders == [], "unescaped interpolations:\n" + "\n".join(offenders)
+    for reason in ("${r}", "${a}</li>", "${playbook}"):
+        assert reason not in _read("js/dashboard.js")
+
+
+def test_security_headers_and_csp_on_dashboard_and_api(client):
+    for path in ("/", "/dashboard/index.html", "/js/dashboard.js", "/ready"):
+        r = client.get(path)
+        csp = r.headers.get("content-security-policy", "")
+        assert "script-src 'self' https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" in csp, path
+        assert "'unsafe-inline'" not in csp.split("script-src", 1)[1].split(";", 1)[0]
+        assert "frame-ancestors 'none'" in csp and "object-src 'none'" in csp
+        assert r.headers.get("x-content-type-options") == "nosniff"
+        assert r.headers.get("x-frame-options") == "DENY"
+    nginx = _read("nginx.conf")
+    from dfnetx_core.security.headers import CONTENT_SECURITY_POLICY
+    assert f'add_header Content-Security-Policy "{CONTENT_SECURITY_POLICY}" always;' in nginx

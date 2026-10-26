@@ -143,6 +143,9 @@ app = FastAPI(
     openapi_url="/openapi.json" if _docs_enabled else None,
 )
 
+from dfnetx_core.security.headers import SecurityHeadersMiddleware
+app.add_middleware(SecurityHeadersMiddleware)
+
 # Include all routers.
 # Every API router requires an authenticated caller. Routers that mix reads and
 # writes enforce the stricter role per route (require_admin / require_soc_analyst).

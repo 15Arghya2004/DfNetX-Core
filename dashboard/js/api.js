@@ -100,6 +100,26 @@ async function submitAuth() {
     }
 }
 
+// ── Output encoding ──
+// Every value that comes from the API is untrusted (rule names, hosts, labels and
+// free-text fields can carry attacker-controlled strings). Anything interpolated
+// into an HTML template MUST go through escapeHtml(); class names go through
+// safeClassToken(). Prefer textContent when building single nodes.
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/`/g, '&#96;');
+}
+
+function safeClassToken(value, fallback = 'unknown') {
+    const token = String(value ?? '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    return token || fallback;
+}
+
 // Formatting Utilities
 function formatTime(isoStr) {
     if (!isoStr) return '—';
@@ -114,13 +134,13 @@ function formatDateTime(isoStr) {
 }
 
 function getSeverityTag(sev) {
-    sev = (sev || 'info').toLowerCase();
-    return `<span class="tag ${sev}">${sev}</span>`;
+    sev = String(sev || 'info').toLowerCase();
+    return `<span class="tag ${safeClassToken(sev, 'info')}">${escapeHtml(sev)}</span>`;
 }
 
 function getSourceTag(src) {
-    src = (src || 'unknown').toLowerCase();
-    return `<span class="tag source-${src}">${src}</span>`;
+    src = String(src || 'unknown').toLowerCase();
+    return `<span class="tag source-${safeClassToken(src)}">${escapeHtml(src)}</span>`;
 }
 
 function showToast(message, type = 'info') {
