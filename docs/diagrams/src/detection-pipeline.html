@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DfNetX V10 Detection Pipeline</title>
+<!-- Source for docs/diagrams/detection-pipeline.png (1024x682 CSS px, rendered at 2x).
+     Stages follow dfnetx_core/api/threat_routes.py (ingest), event_bus/worker.py,
+     threat_engine/engine.py (process_scef_event), threat_engine/correlation/,
+     event_bus/subscribers.py and response_engine/soar_engine.py; see docs/DETECTION_ENGINE.md. -->
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1024px;height:682px;overflow:hidden;background:#0a0f1c}
+  body{position:relative;font-family:Inter,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Liberation Sans",sans-serif;color:#e2e8f0}
+  .t{position:absolute;left:0;width:1024px;text-align:center}
+  h1{font-size:20px;font-weight:800;letter-spacing:.5px;color:#f8fafc}
+  .sub{font-size:11px;color:#7dd3fc}
+  .num{position:absolute;left:16px;width:28px;height:28px;border-radius:50%;background:#1d4ed8;color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;border:2px solid #60a5fa}
+  .st{position:absolute;left:54px;width:214px;border:1.5px solid #3b82f6;border-radius:8px;background:#0f172a;padding:8px 10px;font-size:10.2px;line-height:1.4;color:#94a3b8}
+  .st h3{font-size:11.5px;font-weight:800;color:#93c5fd;letter-spacing:.3px;margin-bottom:3px}
+  .dt{position:absolute;left:276px;width:430px;border:1px solid #334155;border-radius:8px;background:#0c1324;padding:6px 9px 5px 18px;font-size:10px;line-height:1.4;color:#cbd5e1}
+  .dt li{margin:0}
+  .mono{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:9.2px;color:#e2e8f0}
+  .side{position:absolute;left:734px;width:276px;border-radius:9px;padding:8px 10px;font-size:9.6px;line-height:1.42;color:#cbd5e1;background:#0c1324}
+  .side h3{font-size:11px;font-weight:800;letter-spacing:.4px;margin-bottom:4px}
+  .side ul{padding-left:12px}
+  svg{position:absolute;left:0;top:0}
+</style>
+</head>
+<body>
+<div class="t" style="top:8px"><h1>DfNetX V10 — Detection Pipeline</h1></div>
+<div class="t sub" style="top:35px">Six-stage event processing in DfNetX Core, from collector to SOAR</div>
+
+<!-- Stage 1 -->
+<div class="num" style="top:76px">1</div>
+<div class="st" style="top:56px;height:96px"><h3>EVENT INGESTION</h3>Collectors → authenticated HTTP POST → internal event bus → ingestion workers</div>
+<ul class="dt" style="top:56px;height:96px">
+  <li>suricata-collector tails <span class="mono">eve.json</span>; wazuh-collector tails <span class="mono">alerts.json</span></li>
+  <li><span class="mono">POST /api/v1/threat/events/ingest</span> (API key)</li>
+  <li>HTTP 422 if <span class="mono">timestamp</span> or <span class="mono">event_type</span> is missing; source type detected</li>
+  <li>Raw event stored (<span class="mono">raw_events</span>), published to <span class="mono">events.ingested</span></li>
+  <li>Subscriber → in-memory queue (QUEUE_SIZE 50,000) → 4 ingestion worker threads</li>
+</ul>
+
+<!-- Stage 2 -->
+<div class="num" style="top:178px">2</div>
+<div class="st" style="top:158px;height:96px"><h3>VALIDATION &amp; NORMALIZATION</h3>TelemetryValidator · EventNormalizer → CanonicalEvent · de-duplication</div>
+<ul class="dt" style="top:158px;height:96px">
+  <li>Schema validation failure → <span class="mono">invalid_events</span> + audit log; event dropped</li>
+  <li>Source plugins: Suricata, Wazuh, Sysmon, Zeek, generic → CanonicalEvent</li>
+  <li><span class="mono">event_id</span> already in <span class="mono">normalized_events</span> → skipped as duplicate</li>
+  <li>Normalized event stored in <span class="mono">normalized_events</span></li>
+</ul>
+
+<!-- Stage 3 -->
+<div class="num" style="top:280px">3</div>
+<div class="st" style="top:260px;height:96px"><h3>THREAT-INTEL ENRICHMENT</h3>ThreatIntelEnricher, before detection</div>
+<ul class="dt" style="top:260px;height:96px">
+  <li>Source and destination IPs looked up through the ConnectorRegistry</li>
+  <li>Only <i>enabled</i> connectors are queried, one after another (AbuseIPDB, VirusTotal, GeoIP, Shodan; all disabled by default)</li>
+  <li>No result → reputation <span class="mono">"clean"</span>; result stored under <span class="mono">ti_enrichment</span></li>
+  <li>Crisis-mode event overrides applied before rule evaluation</li>
+</ul>
+
+<!-- Stage 4 -->
+<div class="num" style="top:382px">4</div>
+<div class="st" style="top:362px;height:96px"><h3>RULE EVALUATION</h3>RDFExecutor over the default pack: 30 rules, 12 single-event, 18 stateful</div>
+<ul class="dt" style="top:362px;height:96px">
+  <li>Conditions <span class="mono">all</span> / <span class="mono">any</span> / <span class="mono">none</span>, combined with AND</li>
+  <li>Single-event rules alert on every match</li>
+  <li>Stateful rules → ThresholdEngine: count, distinct_count, sum, periodicity per <span class="mono">group_by</span> key, event-time window, cooldown</li>
+  <li>Every rule evaluation logged to <span class="mono">threat_detections</span></li>
+  <li>No rule fired → behavioural rules, then heuristic anomaly detector</li>
+</ul>
+
+<!-- Stage 5 -->
+<div class="num" style="top:484px">5</div>
+<div class="st" style="top:464px;height:96px"><h3>ALERT BUILD &amp; GATING</h3>Scoring, ATT&amp;CK mapping, ML, suppression and response gate per alert</div>
+<ul class="dt" style="top:464px;height:96px">
+  <li>RiskCalculator risk + confidence; ATT&amp;CK mapping from rule metadata</li>
+  <li>ML Engine: risk score, threat category, feature attributions</li>
+  <li>SuppressionEngine: IP / hostname allow-list, rule suppression, known-good, maintenance windows</li>
+  <li>Response gate (risk × confidence): full_auto / partial_auto / analyst_queue / log_only</li>
+  <li>Alert stored; published to <span class="mono">alerts.generated</span> unless suppressed</li>
+</ul>
+
+<!-- Stage 6 -->
+<div class="num" style="top:586px">6</div>
+<div class="st" style="top:566px;height:104px"><h3>CORRELATION &amp; RESPONSE</h3>Incident construction on the event bus, then SOAR playbooks</div>
+<ul class="dt" style="top:566px;height:104px">
+  <li>Correlation: 5-min buckets keyed by IP, host, user, hash, technique, process, dst IP</li>
+  <li>Incident when ≥2 distinct sources or ≥3 alerts → <span class="mono">incidents.correlated</span></li>
+  <li>Incident handler: ML scoring → prediction → store incident → <span class="mono">soar.trigger</span></li>
+  <li>SOAR (high/critical): block_ip (simulated, logged), notify_soc (Slack webhook if set)</li>
+  <li>Also on <span class="mono">alerts.generated</span>: Prediction Engine forecast; Investigation report (high/critical)</li>
+</ul>
+
+<!-- Side panels -->
+<div class="side" style="top:56px;height:228px;border:1.5px solid #f87171">
+  <h3 style="color:#fca5a5">FAILURE PATHS</h3>
+  <ul>
+    <li><b>HTTP 422</b> — missing timestamp / event_type; never queued</li>
+    <li><b><span class="mono">invalid_events</span></b> — schema validation failure (+ <span class="mono">audit_logs</span>)</li>
+    <li><b>Duplicate</b> — event_id already normalized; skipped, audit-logged</li>
+    <li><b>Retry</b> — processing exception re-queued, up to RETRY_COUNT = 3</li>
+    <li><b>Dead-letter queue</b> — retries exhausted → <span class="mono">dlq_events</span> (DLQ_ENABLED)</li>
+    <li>Inspect via <span class="mono">GET /api/v1/invalid/events</span> and <span class="mono">/api/v1/audit/logs</span></li>
+  </ul>
+</div>
+<div class="side" style="top:296px;height:184px;border:1.5px dashed #34d399">
+  <h3 style="color:#6ee7b7">ENRICHMENT SOURCES (OPTIONAL)</h3>
+  <ul>
+    <li>connector_framework registry: AbuseIPDB, VirusTotal, GeoIP (ip-api.com), Shodan</li>
+    <li>Enabled per connector in <span class="mono">/data/connectors/config.json</span></li>
+    <li>Queried sequentially per IP; errors are logged, not fatal</li>
+    <li>Separate generic TI feed (<span class="mono">DFNETX_TI_FEED_URL</span>) adds a bonus in risk scoring</li>
+  </ul>
+</div>
+<div class="side" style="top:492px;height:178px;border:1px solid #334155">
+  <h3 style="color:#e2e8f0">LEGEND</h3>
+  <svg width="40" height="10" style="position:relative;vertical-align:middle"><path d="M2 5H34" stroke="#60a5fa" stroke-width="1.6"/><path d="M32 1L39 5L32 9z" fill="#60a5fa"/></svg> Main processing flow<br>
+  <svg width="40" height="10" style="position:relative;vertical-align:middle"><path d="M2 5H34" stroke="#34d399" stroke-width="1.6" stroke-dasharray="4 3"/><path d="M32 1L39 5L32 9z" fill="#34d399"/></svg> Optional enrichment lookup<br>
+  <svg width="40" height="10" style="position:relative;vertical-align:middle"><path d="M2 5H34" stroke="#f87171" stroke-width="1.6" stroke-dasharray="4 3"/><path d="M32 1L39 5L32 9z" fill="#f87171"/></svg> Rejection / failure path<br>
+  <span class="mono">topic.name</span> &nbsp;SQLite event-bus topic<br>
+  <div style="margin-top:6px;color:#94a3b8">Rule counts refer to the default pack in <span class="mono">rule_define_studio/default_pack.py</span>. Thresholds are heuristic and not tuned on real data (docs/DETECTION_ENGINE.md §8).</div>
+</div>
+
+<svg width="1024" height="682" viewBox="0 0 1024 682">
+  <defs>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#60a5fa"/></marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f87171"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#34d399"/></marker>
+  </defs>
+  <g fill="none" stroke-width="1.6">
+    <path d="M30 106V174" stroke="#60a5fa" marker-end="url(#b)"/>
+    <path d="M30 208V276" stroke="#60a5fa" marker-end="url(#b)"/>
+    <path d="M30 310V378" stroke="#60a5fa" marker-end="url(#b)"/>
+    <path d="M30 412V480" stroke="#60a5fa" marker-end="url(#b)"/>
+    <path d="M30 514V582" stroke="#60a5fa" marker-end="url(#b)"/>
+    <path d="M706 104H732" stroke="#f87171" stroke-dasharray="4 3" marker-end="url(#r)"/>
+    <path d="M706 206H720V200H732" stroke="#f87171" stroke-dasharray="4 3" marker-end="url(#r)"/>
+    <path d="M706 308H732" stroke="#34d399" stroke-dasharray="4 3" marker-end="url(#g)" marker-start="url(#g)"/>
+  </g>
+</svg>
+</body>
+</html>

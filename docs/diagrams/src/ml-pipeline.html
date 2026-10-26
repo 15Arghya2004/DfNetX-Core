@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DfNetX V10 ML Pipeline</title>
+<!-- Source for docs/diagrams/ml-pipeline.png (1024x682 CSS px, rendered at 2x).
+     Checked against dfnetx_core/ml_engine/ (engine, feature_pipeline, inference, threat_classifier,
+     risk_scorer, attack_predictor, explainability, drift_detector, feedback, online_learning,
+     trainer, evaluator, model_manager, model_registry, model_checkpoint, config) and
+     api/incident_routes.py (feedback on incident close). -->
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1024px;height:682px;overflow:hidden;background:#0a0f1c}
+  body{position:relative;font-family:Inter,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Liberation Sans",sans-serif;color:#e2e8f0}
+  .t{position:absolute;left:0;width:1024px;text-align:center}
+  h1{font-size:20px;font-weight:800;letter-spacing:.5px;color:#f8fafc}
+  .sub{font-size:11px;color:#7dd3fc}
+  .sec{position:absolute;font-size:12px;font-weight:800;letter-spacing:.4px}
+  .box{position:absolute;border:1.5px solid #334155;border-radius:8px;background:#0f172a;padding:6px 8px;font-size:9px;line-height:1.36;color:#cbd5e1}
+  .box h3{font-size:10.6px;font-weight:800;margin-bottom:3px}
+  .box ul{padding-left:11px}
+  .mono{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:8.3px;color:#e2e8f0}
+  .pu{border-color:#a78bfa}.pu h3{color:#c4b5fd}
+  .bl{border-color:#60a5fa}.bl h3{color:#93c5fd}
+  .gr{border-color:#34d399}.gr h3{color:#6ee7b7}
+  .rd{border-color:#f87171}.rd h3{color:#fca5a5}
+  .tl{border-color:#2dd4bf}.tl h3{color:#5eead4}
+  .lbl{position:absolute;font-size:8.8px;color:#94a3b8;white-space:nowrap}
+  .panel{position:absolute;border:1px solid #1e293b;border-radius:10px;background:#0c1324}
+  svg{position:absolute;left:0;top:0}
+</style>
+</head>
+<body>
+<div class="t" style="top:8px"><h1>DfNetX V10 — Machine Learning Pipeline</h1></div>
+<div class="t sub" style="top:35px">Online linear models in dfnetx_core/ml_engine: real-time scoring and analyst-feedback learning</div>
+
+<div class="panel" style="left:8px;top:54px;width:1008px;height:212px"></div>
+<div class="sec" style="left:20px;top:60px;color:#c4b5fd">REAL-TIME INFERENCE · per alert (ThreatEngine._build_alert) and per correlated incident (MLEngine.process_incident)</div>
+
+<div class="box tl" style="left:20px;top:80px;width:152px;height:146px"><h3>1. Input</h3>CanonicalEvent built from the alert / incident<br><br>+ per-entity history from <b>FeatureStore</b> (<span class="mono">features.db</span>, keyed by source IP): alert count, average risk</div>
+<div class="box pu" style="left:186px;top:80px;width:152px;height:146px"><h3>2. 26-feature vector</h3><b>11 base:</b> severity, is_tcp / udp / icmp / http, src &amp; dst port (normalized), asset criticality, historical alerts, avg historical risk, reputation<br><b>15 one-hot:</b> 14 ATT&amp;CK tactics + Unknown</div>
+<div class="box pu" style="left:352px;top:80px;width:152px;height:146px"><h3>3. Active model state</h3><ul><li>Threat classifier: multinomial logistic regression (softmax), 8 categories</li><li>Risk scorer: ridge regression, clipped 0–100</li><li>Attack predictor: tactic-transition counts</li></ul></div>
+<div class="box pu" style="left:518px;top:80px;width:152px;height:146px"><h3>4. Outputs</h3><ul><li><span class="mono">threat_category</span> + probability</li><li><span class="mono">risk_score</span> (0–100)</li><li><span class="mono">confidence</span> = 0.7·p + 0.3·history density</li><li><span class="mono">predicted_next_stage</span></li></ul>On error: graceful fallback to the rule risk score</div>
+<div class="box pu" style="left:684px;top:80px;width:152px;height:146px"><h3>5. Explainability</h3>Per-feature contribution w<sub>i</sub>·x<sub>i</sub> from the risk-scorer weights → top drivers and a reason string<br><br>Linear attribution (not SHAP)</div>
+<div class="box tl" style="left:850px;top:80px;width:156px;height:146px"><h3>6. Consumers</h3><ul><li>Alert fields (ML risk, confidence, explanation)</li><li><span class="mono">incident.ml_predictions</span></li><li>FeatureStore update (EMA of risk)</li><li>Explainability API routes</li></ul></div>
+
+<div class="box" style="left:20px;top:234px;width:430px;height:26px;padding:5px 8px;border-color:#475569;border-style:dashed"><b style="color:#fbbf24">Drift monitor</b> · 1,000-vector window, PSI &gt; 0.2 per feature → timeline event (log only)</div>
+
+<div class="panel" style="left:8px;top:274px;width:680px;height:400px"></div>
+<div class="sec" style="left:20px;top:280px;color:#93c5fd">ONLINE TRAINING LOOP · driven by analyst feedback</div>
+
+<div class="box gr" style="left:20px;top:300px;width:150px;height:150px"><h3>1. Analyst feedback</h3>Closing an incident<br><span class="mono">POST /api/v1/incidents/<br>{id}/close</span><br>(soc_analyst role) with true category / true risk<br><br>→ MLFeedbackReceiver → learning queue (max 5,000)</div>
+<div class="box bl" style="left:190px;top:300px;width:150px;height:150px"><h3>2. Incremental SGD step</h3>OnlineLearningWorker thread:<ul><li>copy active model → candidate</li><li>one SGD update (classifier lr 0.05; risk lr 0.02, L2 0.1; transition update)</li><li>bias-only until 10 samples</li></ul></div>
+<div class="box bl" style="left:360px;top:300px;width:150px;height:150px"><h3>3. Validation gate</h3>ModelEvaluator on a rolling cache of the last 200 labelled samples<br><br><b>accuracy ≥ 0.80</b> and<br><b>risk RMSE ≤ 15</b><br><br><span style="color:#94a3b8">No held-out set: the cache includes the training sample</span></div>
+<div class="box gr" style="left:530px;top:300px;width:150px;height:72px"><h3>4a. Pass → promote</h3>Checkpoint saved under the <i>same</i> version; candidate becomes the active model</div>
+<div class="box rd" style="left:530px;top:378px;width:150px;height:72px"><h3>4b. Fail → discard</h3>Candidate dropped; active model unchanged</div>
+
+<div class="box" style="left:20px;top:464px;width:660px;height:118px;border-color:#fbbf24"><h3 style="color:#fde68a">Notes for evaluation</h3><ul>
+  <li>Bootstrap: when <span class="mono">registry.db</span> is empty, v1.0.0 is registered with hand-set risk-scorer weights (severity, asset criticality, reputation).</li>
+  <li>The bootstrap metrics stored in the registry (accuracy 1.0, RMSE 0.0) are placeholders, not measurements.</li>
+  <li>Labels arrive only through incident closure; no training dataset ships with the repository.</li>
+  <li>No automatic version increment, scheduled retraining or retention policy is implemented.</li></ul></div>
+
+<div class="box" style="left:20px;top:590px;width:660px;height:76px;border-color:#334155;background:#0c1324"><h3 style="color:#e2e8f0">Legend</h3>
+  <svg width="40" height="10" style="position:relative;vertical-align:middle"><path d="M2 5H34" stroke="#a78bfa" stroke-width="1.6"/><path d="M32 1L39 5L32 9z" fill="#a78bfa"/></svg> inference flow &nbsp;&nbsp;
+  <svg width="40" height="10" style="position:relative;vertical-align:middle"><path d="M2 5H34" stroke="#60a5fa" stroke-width="1.6"/><path d="M32 1L39 5L32 9z" fill="#60a5fa"/></svg> training flow &nbsp;&nbsp;
+  <svg width="40" height="10" style="position:relative;vertical-align:middle"><path d="M2 5H34" stroke="#34d399" stroke-width="1.6"/><path d="M32 1L39 5L32 9z" fill="#34d399"/></svg> promotion &nbsp;&nbsp;
+  <svg width="40" height="10" style="position:relative;vertical-align:middle"><path d="M2 5H34" stroke="#f87171" stroke-width="1.6" stroke-dasharray="4 3"/><path d="M32 1L39 5L32 9z" fill="#f87171"/></svg> rejected candidate &nbsp;&nbsp;
+  <svg width="40" height="10" style="position:relative;vertical-align:middle"><path d="M2 5H34" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 3"/><path d="M32 1L39 5L32 9z" fill="#94a3b8"/></svg> storage<br>
+  <span style="color:#94a3b8">All paths are under <span class="mono">/data/ml_engine/</span> (DATA_DIR=/data).</span></div>
+
+<!-- registry -->
+<div class="panel" style="left:700px;top:274px;width:316px;height:400px;border-color:#a78bfa"></div>
+<div class="sec" style="left:712px;top:280px;color:#c4b5fd">MODEL REGISTRY &amp; LIFECYCLE</div>
+<div class="box pu" style="left:712px;top:300px;width:292px;height:118px"><h3>ModelRegistry · registry.db</h3><ul>
+  <li><span class="mono">model_registry</span>: version, algorithm, feature-schema hash, metrics, checkpoint path, active flag, deployment state, rollback target</li>
+  <li><span class="mono">model_evaluation_runs</span></li>
+  <li><span class="mono">model_approvals</span> (gates passed / failed)</li></ul></div>
+<div class="box pu" style="left:712px;top:428px;width:292px;height:84px"><h3>Checkpoints · checkpoints/</h3><span class="mono">checkpoint_&lt;version&gt;.pkl</span> + <span class="mono">.sha256</span><br>SHA-256 integrity verified on load; a mismatch refuses the checkpoint</div>
+<div class="box pu" style="left:712px;top:522px;width:292px;height:144px"><h3>ModelManager</h3><ul>
+  <li>Active model slot (used by inference)</li>
+  <li>Shadow model slot, loadable from the registry</li>
+  <li><span class="mono">rollback_to_version()</span> exists but is not called by the pipeline or the API</li>
+  <li>Algorithm label: "Online Logistic &amp; Ridge SGD"</li></ul></div>
+
+<svg width="1024" height="682" viewBox="0 0 1024 682">
+  <defs>
+    <marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a78bfa"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#60a5fa"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#34d399"/></marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f87171"/></marker>
+    <marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker>
+  </defs>
+  <g fill="none" stroke-width="1.6">
+    <path d="M172 153H184" stroke="#a78bfa" marker-end="url(#p)"/>
+    <path d="M338 153H350" stroke="#a78bfa" marker-end="url(#p)"/>
+    <path d="M504 153H516" stroke="#a78bfa" marker-end="url(#p)"/>
+    <path d="M670 153H682" stroke="#a78bfa" marker-end="url(#p)"/>
+    <path d="M836 153H848" stroke="#a78bfa" marker-end="url(#p)"/>
+    <path d="M262 226V232" stroke="#94a3b8" stroke-dasharray="3 2" marker-end="url(#s)"/>
+    <!-- training -->
+    <path d="M170 375H188" stroke="#60a5fa" marker-end="url(#b)"/>
+    <path d="M340 375H358" stroke="#60a5fa" marker-end="url(#b)"/>
+    <path d="M510 336H528" stroke="#34d399" marker-end="url(#g)"/>
+    <path d="M510 414H528" stroke="#f87171" stroke-dasharray="4 3" marker-end="url(#r)"/>
+    <!-- promotion back to active model used by inference -->
+    <path d="M605 300V284H476V228" stroke="#34d399" marker-end="url(#g)"/>
+    <!-- checkpoint to registry -->
+    <path d="M680 470H710" stroke="#94a3b8" stroke-dasharray="4 3" marker-end="url(#s)"/>
+  </g>
+</svg>
+<div class="lbl" style="left:482px;top:268px;color:#6ee7b7;background:#0a0f1c;padding:0 3px">promoted → active model</div>
+</body>
+</html>

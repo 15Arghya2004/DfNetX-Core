@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DfNetX V10 Docker Deployment</title>
+<!-- Source for docs/diagrams/docker-deployment.png (1024x682 CSS px, rendered at 2x).
+     Every service, network, subnet, port, volume, secret and depends_on edge is taken from
+     docker-compose.yml; runtime user and paths from Dockerfile; proxy routes from dashboard/nginx.conf. -->
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1024px;height:682px;overflow:hidden;background:#0a0f1c}
+  body{position:relative;font-family:Inter,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Liberation Sans",sans-serif;color:#e2e8f0}
+  .t{position:absolute;left:0;width:1024px;text-align:center}
+  h1{font-size:20px;font-weight:800;letter-spacing:.5px;color:#f8fafc}
+  .sub{font-size:11px;color:#7dd3fc}
+  .net{position:absolute;border-radius:12px;border:1.6px dashed}
+  .nl{position:absolute;font-size:11px;font-weight:800;letter-spacing:.3px}
+  .nl span{display:block;font-size:8.8px;font-weight:600;color:#94a3b8;letter-spacing:0}
+  .c{position:absolute;border:1.5px solid #334155;border-radius:8px;background:#0f172a;padding:5px 8px;font-size:8.8px;line-height:1.36;color:#cbd5e1}
+  .c h3{font-size:10.6px;font-weight:800;margin-bottom:2px}
+  .img{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:8px;color:#94a3b8}
+  .mono{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:8.2px;color:#e2e8f0}
+  .port{display:inline-block;margin-top:2px;padding:0 4px;border-radius:4px;background:#1e293b;color:#fde68a;font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:8px}
+  .side{position:absolute;left:782px;width:228px;border-radius:9px;background:#0c1324;padding:6px 9px;font-size:8.8px;line-height:1.4;color:#cbd5e1}
+  .side h3{font-size:10.4px;font-weight:800;letter-spacing:.3px;margin-bottom:3px}
+  .side ul{padding-left:11px}
+  .lbl{position:absolute;font-size:8.6px;color:#94a3b8;white-space:nowrap}
+  .step{position:absolute;top:470px;height:74px;border:1.5px solid #334155;border-radius:8px;background:#0f172a;padding:5px 7px;font-size:8.8px;line-height:1.36;color:#cbd5e1}
+  .step b.n{display:inline-block;width:16px;height:16px;border-radius:50%;background:#1d4ed8;color:#fff;text-align:center;line-height:16px;font-size:9px;margin-right:4px}
+  svg{position:absolute;left:0;top:0}
+</style>
+</head>
+<body>
+<div class="t" style="top:8px"><h1>DfNetX V10 — Docker Deployment</h1></div>
+<div class="t sub" style="top:35px">docker-compose.yml: 8 services, 2 bridge networks, 6 named volumes, 5 Compose secrets</div>
+
+<!-- dvwa-net -->
+<div class="net" style="left:12px;top:56px;width:228px;height:378px;border-color:#f87171;background:#140c14"></div>
+<div class="nl" style="left:24px;top:62px;color:#fca5a5">dvwa-net · 172.21.0.0/16<span>bridge · isolated lab target segment</span></div>
+<div class="c" style="left:24px;top:98px;width:204px;height:84px;border-color:#f87171"><h3 style="color:#fca5a5">dvwa-db</h3><span class="img">mysql:5.7</span><br>secrets: db_root_password, db_password<br>volume dvwa-db-data · 512 MB limit<br>internal only (no host port)</div>
+<div class="c" style="left:24px;top:200px;width:204px;height:80px;border-color:#f87171"><h3 style="color:#fca5a5">dvwa</h3><span class="img">ghcr.io/digininja/dvwa</span><br>intentionally vulnerable target<br><span class="port">127.0.0.1:8080 → 80</span></div>
+<div class="c" style="left:24px;top:298px;width:204px;height:126px;border-color:#fb923c;border-style:dashed"><h3 style="color:#fdba74">suricata</h3><span class="img">jasonish/suricata</span><br><span class="mono">network_mode: service:dvwa</span><br>shares DVWA's network namespace, sniffs eth0<br>cap_add NET_ADMIN, NET_RAW<br>writes <span class="mono">eve.json</span> → volume <b>suricata-logs</b><br>rules mounted read-only from ./suricata</div>
+
+<!-- isolation marker -->
+<div class="lbl" style="left:240px;top:252px;width:40px;white-space:normal;text-align:center;color:#fca5a5;line-height:1.2;font-size:8px">no shared network</div>
+
+<!-- dfnetx-net -->
+<div class="net" style="left:290px;top:56px;width:480px;height:378px;border-color:#60a5fa;background:#0b1428"></div>
+<div class="nl" style="left:302px;top:62px;color:#93c5fd">dfnetx-net · 172.20.0.0/16<span>bridge · platform services</span></div>
+<div class="c" style="left:302px;top:98px;width:146px;height:92px;border-color:#2dd4bf"><h3 style="color:#5eead4">suricata-collector</h3><span class="img">dfnetx-core:v10</span><br>reads suricata-logs (ro)<br>secret dfnetx_api_key<br>256 MB limit</div>
+<div class="c" style="left:458px;top:98px;width:146px;height:92px;border-color:#2dd4bf"><h3 style="color:#5eead4">wazuh-collector</h3><span class="img">dfnetx-core:v10</span><br>reads wazuh-logs (ro)<br>secret dfnetx_api_key<br>256 MB limit</div>
+<div class="c" style="left:614px;top:98px;width:146px;height:132px;border-color:#60a5fa"><h3 style="color:#93c5fd">wazuh-manager</h3><span class="img">wazuh/wazuh-manager:4.7.5</span><br>volumes wazuh-logs, -data, -etc<br>secret wazuh_api_password<br>1 GB limit<br><span class="port">1514/udp</span> <span class="port">514/udp</span><br><span class="port">55000 (API)</span> · 127.0.0.1 by default</div>
+<div class="c" style="left:302px;top:236px;width:302px;height:188px;border-color:#38bdf8;background:#0b1730"><h3 style="color:#7dd3fc;font-size:12px">dfnetx-core</h3><span class="img">dfnetx-core:v10 (build: Dockerfile, python:3.14-slim)</span><br>FastAPI + Uvicorn, threat / correlation / ML / prediction / investigation / SOAR engines<br><span class="port">127.0.0.1:8000 → 8000</span><br><br>runs as UID 10001 (non-root) · no-new-privileges · 2 GB limit<br>volume <b>dfnetx-data</b> → <span class="mono">/data</span> (SQLite stores, rules, exports)<br>secrets <span class="mono">dfnetx_api_key</span>, <span class="mono">jwt_secret_key</span> → /run/secrets<br>DFNETX_AUTH_ENABLED=true<br>health: <span class="mono">GET /api/v1/admin/health</span></div>
+<div class="c" style="left:614px;top:244px;width:146px;height:180px;border-color:#c084fc"><h3 style="color:#d8b4fe">dashboard</h3><span class="img">nginx:alpine</span><br>static UI from ./dashboard<br><span class="port">127.0.0.1:80 → 80</span><br><br>reverse proxy:<br><span class="mono">/api/</span> → dfnetx-core:8000<br><span class="mono">/ws/</span> → dfnetx-core:8000 (WebSocket)<br><br>CSP + security headers<br>256 MB limit</div>
+<div class="lbl" style="left:386px;top:206px">HTTP POST /ingest :8000</div>
+
+<!-- right column -->
+<div class="side" style="top:56px;height:132px;border:1px solid #475569">
+  <h3 style="color:#e2e8f0">NAMED VOLUMES</h3>
+  <span class="mono">dfnetx-data</span> → /data (dfnetx-core)<br>
+  <span class="mono">suricata-logs</span> suricata → collector (ro)<br>
+  <span class="mono">wazuh-logs</span> manager → collector (ro)<br>
+  <span class="mono">wazuh-data</span>, <span class="mono">wazuh-etc</span> (manager)<br>
+  <span class="mono">dvwa-db-data</span> (MySQL)<br>
+  <span style="color:#94a3b8">Bind mounts: ./dfnetx_core and ./main.py into dfnetx-core; ./dashboard (ro)</span>
+</div>
+<div class="side" style="top:196px;height:112px;border:1px solid #fbbf24">
+  <h3 style="color:#fde68a">COMPOSE SECRETS</h3>
+  files <span class="mono">./secrets/*.txt</span> → <span class="mono">/run/secrets/</span><br>
+  db_root_password, db_password (dvwa-db)<br>
+  dfnetx_api_key (core + both collectors)<br>
+  jwt_secret_key (core)<br>
+  wazuh_api_password (wazuh-manager)
+</div>
+<div class="side" style="top:316px;height:118px;border:1px solid #34d399">
+  <h3 style="color:#6ee7b7">HARDENING IN COMPOSE</h3>
+  <ul><li>Host ports bound to 127.0.0.1 unless <span class="mono">*_BIND_ADDR</span> is set</li>
+  <li>no-new-privileges: dvwa-db, dvwa, core, collectors</li>
+  <li>Per-service memory limits and health checks</li>
+  <li>json-file logging with size rotation</li></ul>
+</div>
+
+<!-- startup order -->
+<div class="lbl" style="left:14px;top:448px;font-size:11px;font-weight:800;color:#7dd3fc;letter-spacing:.3px">STARTUP ORDER (depends_on conditions)</div>
+<div class="step" style="left:12px;width:150px"><b class="n">1</b><b>dvwa-db</b><br><b class="n">1</b><b>wazuh-manager</b><br>no dependencies, start in parallel → healthy</div>
+<div class="step" style="left:180px;width:118px"><b class="n">2</b><b>dvwa</b><br>needs dvwa-db healthy</div>
+<div class="step" style="left:316px;width:130px"><b class="n">3</b><b>suricata</b><br>needs dvwa started<br>→ healthy (process check)</div>
+<div class="step" style="left:464px;width:150px"><b class="n">4</b><b>dfnetx-core</b><br>needs wazuh-manager healthy and suricata healthy</div>
+<div class="step" style="left:632px;width:378px"><b class="n">5</b><b>suricata-collector</b> (needs suricata + core healthy) · <b>wazuh-collector</b> (needs wazuh-manager + core healthy) · <b>dashboard</b> (needs core healthy)</div>
+
+<!-- footer -->
+<div class="c" style="left:12px;top:556px;width:998px;height:52px;border-color:#475569;border-style:dashed;background:#0c1324"><h3 style="color:#e2e8f0">NOT DEPLOYED</h3>Prometheus, Grafana, Elasticsearch, Kibana and Zeek are present only as commented-out blocks in docker-compose.yml. There is no metrics-exporter, cAdvisor or separate database container; all DfNetX stores are SQLite files on the dfnetx-data volume. Wazuh agents run on external hosts and are not part of the stack.</div>
+<div class="c" style="left:12px;top:616px;width:998px;height:56px;border-color:#334155;background:#0c1324"><h3 style="color:#e2e8f0">LEGEND</h3>
+  <svg width="40" height="10" style="position:relative;vertical-align:middle"><path d="M2 5H34" stroke="#94a3b8" stroke-width="1.6"/><path d="M32 1L39 5L32 9z" fill="#94a3b8"/></svg> network traffic (HTTP / DB) &nbsp;&nbsp;
+  <svg width="40" height="10" style="position:relative;vertical-align:middle"><path d="M2 5H34" stroke="#2dd4bf" stroke-width="1.6" stroke-dasharray="4 3"/><path d="M32 1L39 5L32 9z" fill="#2dd4bf"/></svg> shared volume (log file hand-off) &nbsp;&nbsp;
+  <svg width="40" height="10" style="position:relative;vertical-align:middle"><path d="M2 5H34" stroke="#60a5fa" stroke-width="1.6"/><path d="M32 1L39 5L32 9z" fill="#60a5fa"/></svg> startup dependency &nbsp;&nbsp;
+  <span class="port">host:port → container</span> published port &nbsp;&nbsp; dashed box = shares another container's namespace
+</div>
+
+<svg width="1024" height="682" viewBox="0 0 1024 682">
+  <defs>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker>
+    <marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2dd4bf"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#60a5fa"/></marker>
+  </defs>
+  <g fill="none" stroke-width="1.5">
+    <path d="M126 182V198" stroke="#94a3b8" marker-end="url(#g)" marker-start="url(#g)"/>
+    <path d="M126 280V296" stroke="#fb923c" stroke-dasharray="3 2"/>
+    <!-- suricata-logs volume crossing networks -->
+    <path d="M228 360H281V144H300" stroke="#2dd4bf" stroke-dasharray="4 3" marker-end="url(#t)"/>
+    <!-- wazuh-logs volume -->
+    <path d="M614 120H606" stroke="#2dd4bf" stroke-dasharray="4 3" marker-end="url(#t)"/>
+    <!-- collectors to core -->
+    <path d="M375 190V234" stroke="#94a3b8" marker-end="url(#g)"/>
+    <path d="M531 190V234" stroke="#94a3b8" marker-end="url(#g)"/>
+    <!-- dashboard to core -->
+    <path d="M614 330H606" stroke="#94a3b8" marker-end="url(#g)"/>
+    <!-- startup order -->
+    <path d="M162 507H178" stroke="#60a5fa" marker-end="url(#b)"/>
+    <path d="M298 507H314" stroke="#60a5fa" marker-end="url(#b)"/>
+    <path d="M446 507H462" stroke="#60a5fa" marker-end="url(#b)"/>
+    <path d="M614 507H630" stroke="#60a5fa" marker-end="url(#b)"/>
+  </g>
+  <!-- isolation X -->
+  <g stroke="#f87171" stroke-width="2"><path d="M254 234L266 246M266 234L254 246"/></g>
+</svg>
+<div class="lbl" style="left:232px;top:368px;color:#5eead4;background:#0a0f1c;padding:0 2px">suricata-logs</div>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DfNetX V10 Architecture Overview</title>
+<!-- Source for docs/diagrams/architecture-overview.png (1024x682 CSS px, rendered at 2x).
+     Every component, path and port below was checked against docker-compose.yml, Dockerfile,
+     main.py and dfnetx_core/ (event_bus, threat_engine, ml_engine, prediction_engine,
+     investigation_engine, response_engine, storage, connector_framework). -->
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1024px;height:682px;overflow:hidden;background:#0a0f1c}
+  body{position:relative;font-family:Inter,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Liberation Sans",sans-serif;color:#e2e8f0}
+  .t{position:absolute;left:0;width:1024px;text-align:center}
+  h1{font-size:20px;font-weight:800;letter-spacing:.5px;color:#f8fafc}
+  .sub{font-size:11px;color:#7dd3fc}
+  .band{position:absolute;left:8px;width:1008px;border:1px solid #1e293b;border-radius:10px;background:#0c1324}
+  .bl{position:absolute;left:18px;font-size:10px;font-weight:800;color:#38bdf8;letter-spacing:.6px;line-height:1.35}
+  .bl span{display:block;font-weight:600;color:#94a3b8;letter-spacing:0;font-size:9px}
+  .box{position:absolute;border:1.5px solid #334155;border-radius:7px;background:#0f172a;padding:4px 7px;font-size:8.6px;line-height:1.32;color:#cbd5e1}
+  .box h3{font-size:10.5px;font-weight:700;margin-bottom:1px}
+  .mono{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:8.2px}
+  .core{position:absolute;border:1.5px solid #38bdf8;border-radius:10px;background:#0b1730}
+  .lbl{position:absolute;font-size:8.6px;color:#94a3b8;white-space:nowrap}
+  .db h3{font-size:9.6px}
+  svg{position:absolute;left:0;top:0}
+</style>
+</head>
+<body>
+<div class="t" style="top:8px"><h1>DfNetX V10 — Architecture Overview</h1></div>
+<div class="t sub" style="top:35px">DfNetX Core v10.0.0 · telemetry ingestion, detection, correlation, prediction, investigation and SOAR</div>
+
+<!-- bands -->
+<div class="band" style="top:54px;height:118px"></div>
+<div class="band" style="top:178px;height:298px"></div>
+<div class="band" style="top:482px;height:192px"></div>
+<div class="bl" style="top:62px">LAYER 1<span>Data sources<br>&amp; collectors</span></div>
+<div class="bl" style="top:186px">LAYER 2<span>DfNetX Core<br>(FastAPI)</span></div>
+<div class="bl" style="top:490px">LAYER 3<span>Persistence<br>(/data volume)</span></div>
+
+<!-- Layer 1 -->
+<div class="box" style="left:128px;top:66px;width:104px;height:48px;border-color:#f87171"><h3 style="color:#fca5a5">DVWA target</h3>container :80<br>host 127.0.0.1:8080</div>
+<div class="box" style="left:262px;top:66px;width:124px;height:48px;border-color:#fb923c"><h3 style="color:#fdba74">Suricata IDS</h3>sidecar in DVWA netns<br>writes eve.json</div>
+<div class="box" style="left:424px;top:66px;width:112px;height:48px;border-color:#2dd4bf"><h3 style="color:#5eead4">suricata-collector</h3>tails eve.json</div>
+<div class="box" style="left:578px;top:62px;width:108px;height:56px;border-color:#64748b"><h3 style="color:#cbd5e1">Wazuh agents</h3>external hosts,<br>optional → 1514/udp</div>
+<div class="box" style="left:716px;top:62px;width:118px;height:56px;border-color:#60a5fa"><h3 style="color:#93c5fd">Wazuh Manager</h3>4.7.5 · API :55000<br>writes alerts.json</div>
+<div class="box" style="left:876px;top:66px;width:124px;height:48px;border-color:#2dd4bf"><h3 style="color:#5eead4">wazuh-collector</h3>tails alerts.json</div>
+<div class="lbl" style="left:236px;top:76px">traffic</div>
+<div class="lbl" style="left:388px;top:76px">volume</div>
+<div class="lbl" style="left:838px;top:76px">volume</div>
+<div class="lbl" style="left:656px;top:151px;color:#5eead4">HTTP POST /api/v1/threat/events/ingest (API key)</div>
+
+<!-- Layer 2: dashboard -->
+<div class="box" style="left:18px;top:262px;width:118px;height:118px;border-color:#c084fc"><h3 style="color:#d8b4fe">Dashboard</h3>nginx:alpine<br>host 127.0.0.1:80<br><br>proxies <span class="mono">/api/</span> → :8000<br>proxies <span class="mono">/ws/</span> → <span class="mono">/ws/live</span><br>(WebSocket)</div>
+
+<!-- Layer 2: core -->
+<div class="core" style="left:150px;top:186px;width:652px;height:286px"></div>
+<div class="lbl" style="left:162px;top:192px;font-size:10.5px;font-weight:700;color:#7dd3fc">DFNETX CORE v10.0.0 · FastAPI + Uvicorn · :8000</div>
+
+<div class="box" style="left:162px;top:212px;width:316px;height:44px;border-color:#94a3b8"><h3 style="color:#e2e8f0">Ingestion worker</h3>sub <span class="mono">events.ingested</span> → in-memory queue (50k) → 4 threads →<br>ThreatEngine.process_scef_event · retry ×3 → <span class="mono">dlq_events</span></div>
+<div class="box" style="left:492px;top:212px;width:298px;height:44px;border-color:#2dd4bf"><h3 style="color:#5eead4">Ingest API</h3>validate timestamp + event_type (else 422) · store raw event<br>pub <span class="mono">events.ingested</span></div>
+
+<div class="box" style="left:162px;top:264px;width:220px;height:68px;border-color:#f59e0b"><h3 style="color:#fbbf24">Threat Engine</h3>normalize → CanonicalEvent · TI enrichment<br>30 RDF rules (18 stateful, ThresholdEngine)<br>behavioural/anomaly fallback · ML score · gate<br>suppression → <span class="mono">alerts.generated</span></div>
+<div class="box" style="left:162px;top:338px;width:220px;height:68px;border-color:#fb923c"><h3 style="color:#fdba74">Correlation Engine</h3>sub <span class="mono">alerts.generated</span> · 5-min window<br>keys: IP, host, user, hash, ATT&amp;CK, process, dst IP<br>incident if ≥2 sources or ≥3 alerts<br>→ <span class="mono">incidents.correlated</span></div>
+<div class="box" style="left:162px;top:412px;width:220px;height:54px;border-color:#f87171"><h3 style="color:#fca5a5">SOAR Engine</h3>sub <span class="mono">soar.trigger</span> (high/critical) · 4 workers<br>block_ip, disable_account: simulated (logged)<br>notify_soc: Slack webhook if configured</div>
+
+<div class="box" style="left:398px;top:264px;width:156px;height:202px;border-color:#2dd4bf;background:#0b1f2a"><h3 style="color:#5eead4;text-align:center">SQLite Event Bus</h3><div style="text-align:center;color:#94a3b8">pub/sub · no external broker</div>
+  <svg width="140" height="44" style="position:relative;display:block;margin:4px auto 2px" viewBox="0 0 140 44"><g fill="none" stroke="#2dd4bf" stroke-width="1.5"><ellipse cx="70" cy="8" rx="24" ry="6"/><path d="M46 8v26c0 3.3 10.7 6 24 6s24-2.7 24-6V8"/><path d="M46 21c0 3.3 10.7 6 24 6s24-2.7 24-6"/></g></svg>
+  <div class="mono" style="line-height:1.5;color:#e2e8f0">events.ingested<br>alerts.generated<br>incidents.correlated<br>soar.trigger</div>
+  <div style="margin-top:4px;color:#94a3b8">incident handler: ML score → prediction → store → <span class="mono">soar.trigger</span></div>
+</div>
+
+<div class="box" style="left:570px;top:264px;width:220px;height:68px;border-color:#a78bfa"><h3 style="color:#c4b5fd">ML Engine</h3>online SGD: threat classifier (8 classes) +<br>ridge risk scorer (0–100) on 26 features<br>linear feature attributions · PSI drift monitor<br>scores alerts and correlated incidents</div>
+<div class="box" style="left:570px;top:338px;width:220px;height:68px;border-color:#60a5fa"><h3 style="color:#93c5fd">Prediction Engine</h3>sub <span class="mono">alerts.generated</span> + incidents<br>Markov chain over 13 ATT&amp;CK tactics<br>next-stage forecast · campaign type<br>→ predictions.db</div>
+<div class="box" style="left:570px;top:412px;width:220px;height:54px;border-color:#34d399"><h3 style="color:#6ee7b7">Investigation Studio</h3>high/critical alerts → job queue → worker<br>template report builder · case store<br>JSON / PDF export</div>
+
+<!-- connectors -->
+<div class="box" style="left:818px;top:186px;width:188px;height:284px;border-color:#475569;border-style:dashed;background:#0c1324">
+  <h3 style="color:#e2e8f0">OPTIONAL CONNECTORS</h3>
+  <div style="color:#94a3b8">connector_framework · all disabled by default</div>
+  <div style="margin-top:6px;color:#fbbf24;font-weight:700">IP enrichment</div>
+  AbuseIPDB · VirusTotal<br>GeoIP (ip-api.com) · Shodan
+  <div style="margin-top:6px;color:#fbbf24;font-weight:700">Ingest-format connectors</div>
+  Suricata · Wazuh · Sysmon<br>Generic SIEM · Custom JSON
+  <div style="margin-top:6px;color:#fbbf24;font-weight:700">Generic TI feed (risk score)</div>
+  REST endpoint via <span class="mono">DFNETX_TI_FEED_URL</span>
+  <div style="margin-top:6px;color:#fbbf24;font-weight:700">Outbound notification</div>
+  Slack webhook via <span class="mono">SLACK_WEBHOOK_URL</span><br>(notify_soc; simulated if unset)
+  <div style="margin-top:6px;color:#94a3b8">Normalizers: Suricata, Wazuh, Sysmon, Zeek, generic</div>
+</div>
+
+<!-- Layer 3: databases -->
+<div class="box db" style="left:128px;top:506px;width:120px;height:140px;border-color:#2dd4bf"><h3 style="color:#5eead4">events/events.db</h3>Event store, 19 tables: raw_events, normalized_events, threat_detections, alerts, incidents, correlation_chains, timeline, iocs, mitre, dlq_events, invalid_events, audit_logs, …</div>
+<div class="box db" style="left:255px;top:506px;width:120px;height:140px;border-color:#2dd4bf"><h3 style="color:#5eead4">event_bus/events.db</h3>Event-bus table <span class="mono">events</span> (topic, payload, created_at)<br><br>WAL mode</div>
+<div class="box db" style="left:382px;top:506px;width:120px;height:140px;border-color:#60a5fa"><h3 style="color:#93c5fd">predictions/<br>predictions.db</h3><span class="mono">prediction_results</span>: next stage, probability, risk level, campaign</div>
+<div class="box db" style="left:509px;top:506px;width:120px;height:140px;border-color:#34d399"><h3 style="color:#6ee7b7">investigations/<br>investigations.db</h3>Investigation reports and case store</div>
+<div class="box db" style="left:636px;top:506px;width:120px;height:140px;border-color:#f87171"><h3 style="color:#fca5a5">investigations/<br>soar_audit.db</h3><span class="mono">soar_actions</span>: playbook action audit trail with simulation flag</div>
+<div class="box db" style="left:763px;top:506px;width:120px;height:140px;border-color:#a78bfa"><h3 style="color:#c4b5fd">ml_engine/<br>registry.db</h3>model_registry, evaluation runs, approvals<br>+ features.db (per-entity history)<br>+ checkpoints/*.pkl (SHA-256)</div>
+<div class="box db" style="left:890px;top:506px;width:116px;height:140px;border-color:#fbbf24"><h3 style="color:#fde68a">suppression/<br>suppression.db</h3>suppressions (IP, hostname, rule, known-good) and maintenance_windows</div>
+<div class="lbl" style="left:128px;top:653px">Paths relative to DATA_DIR=/data (named volume dfnetx-data). Also metrics/metrics.db; threat-engine profile, campaign and context stores live in the package directory.</div>
+
+<svg width="1024" height="682" viewBox="0 0 1024 682">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker>
+    <marker id="at" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2dd4bf"/></marker>
+  </defs>
+  <g fill="none" stroke-width="1.4">
+    <!-- layer 1 -->
+    <path d="M232 98H260" stroke="#f87171" stroke-dasharray="4 3" marker-end="url(#a)"/>
+    <path d="M386 98H422" stroke="#94a3b8" marker-end="url(#a)"/>
+    <path d="M686 98H714" stroke="#94a3b8" marker-end="url(#a)"/>
+    <path d="M834 98H874" stroke="#94a3b8" marker-end="url(#a)"/>
+    <path d="M480 114V140H641" stroke="#2dd4bf"/>
+    <path d="M938 114V140H641V210" stroke="#2dd4bf" marker-end="url(#at)"/>
+    <!-- dashboard -->
+    <path d="M136 300H148" stroke="#c084fc" marker-end="url(#a)" marker-start="url(#a)"/>
+    <path d="M136 340H148" stroke="#c084fc" marker-end="url(#a)" marker-start="url(#a)"/>
+    <!-- core internals -->
+    <path d="M520 256V262" stroke="#2dd4bf" marker-end="url(#at)"/>
+    <path d="M430 262V258" stroke="#2dd4bf" marker-end="url(#at)"/>
+    <path d="M272 256V262" stroke="#94a3b8" marker-end="url(#a)"/>
+    <path d="M382 297H396" stroke="#2dd4bf" stroke-dasharray="3 2" marker-end="url(#at)" marker-start="url(#at)"/>
+    <path d="M382 372H396" stroke="#2dd4bf" stroke-dasharray="3 2" marker-end="url(#at)" marker-start="url(#at)"/>
+    <path d="M382 439H396" stroke="#2dd4bf" stroke-dasharray="3 2" marker-end="url(#at)" marker-start="url(#at)"/>
+    <path d="M554 297H568" stroke="#2dd4bf" stroke-dasharray="3 2" marker-end="url(#at)" marker-start="url(#at)"/>
+    <path d="M554 372H568" stroke="#2dd4bf" stroke-dasharray="3 2" marker-end="url(#at)" marker-start="url(#at)"/>
+    <path d="M554 439H568" stroke="#2dd4bf" stroke-dasharray="3 2" marker-end="url(#at)" marker-start="url(#at)"/>
+    <!-- connectors -->
+    <path d="M802 328H816" stroke="#94a3b8" stroke-dasharray="3 2" marker-end="url(#a)" marker-start="url(#a)"/>
+    <!-- persistence -->
+    <path d="M476 472V492" stroke="#94a3b8"/>
+    <path d="M188 492H948" stroke="#94a3b8"/>
+    <path d="M188 492V504" stroke="#94a3b8" marker-end="url(#a)"/><path d="M315 492V504" stroke="#94a3b8" marker-end="url(#a)"/><path d="M442 492V504" stroke="#94a3b8" marker-end="url(#a)"/><path d="M569 492V504" stroke="#94a3b8" marker-end="url(#a)"/><path d="M696 492V504" stroke="#94a3b8" marker-end="url(#a)"/><path d="M823 492V504" stroke="#94a3b8" marker-end="url(#a)"/><path d="M948 492V504" stroke="#94a3b8" marker-end="url(#a)"/>
+  </g>
+</svg>
+</body>
+</html>
