@@ -10,13 +10,14 @@ fires. See ``docs/DETECTION_ENGINE.md`` for the rule syntax, the memory
 bounds and the known limitations.
 """
 import bisect
+from array import array
 import hashlib
 import json
 import logging
 import math
 import threading
 import time
-from collections import OrderedDict, deque
+from collections import OrderedDict
 from datetime import datetime, timezone
 
 try:
@@ -103,13 +104,13 @@ class _KeyState:
     """Aggregation state for one (rule, group key). Holds timestamps/counters only."""
     __slots__ = ("last_ts", "suppress_until", "suppressed", "events", "data", "samples")
 
-    def __init__(self, samples):
+    def __init__(self):
         self.last_ts = float("-inf")
         self.suppress_until = 0.0
         self.suppressed = 0     # matches swallowed by the cooldown since the last alert
         self.events = 0         # matched events since the last alert (or creation)
         self.data = None        # aggregation-specific, see ThresholdEngine._update
-        self.samples = deque(maxlen=samples)
+        self.samples = None     # list of at most SAMPLE_EVENTS slim projections (newest last)
 
 
 class ThresholdStateStore:
@@ -219,15 +220,15 @@ class ThresholdEngine:
     Per-key state holds timestamps/counters only (plus at most ``SAMPLE_EVENTS``
     slim event projections for the alert timeline):
 
-    count           newest ``count`` timestamps
+    count           newest ``count`` timestamps (array of doubles)
     distinct_count  ``hash(value) -> last seen`` for at most ``count`` values
-    sum             ``SUM_BUCKETS`` time buckets of width window/SUM_BUCKETS
-    periodicity     newest max(min_events, relaxed.min_events) timestamps (<= 64)
+    sum             ``SUM_BUCKETS`` time buckets of width window/SUM_BUCKETS (two arrays)
+    periodicity     newest max(min_events, relaxed.min_events) timestamps (<= 64, array of doubles)
     """
 
     DEFAULT_MAX_ENTRIES = 512
     HARD_MAX_ENTRIES = 10000
-    SAMPLE_EVENTS = 5
+    SAMPLE_EVENTS = 3
     SUM_BUCKETS = 32
     PERIODICITY_MAX_TIMESTAMPS = 64
     DEFAULT_MAX_KEYS_TOTAL = 50000
@@ -330,7 +331,7 @@ class ThresholdEngine:
         horizon = st.last_ts - window
 
         if agg == "count":
-            data = st.data if st.data is not None else []
+            data = st.data if st.data is not None else array("d")
             bisect.insort(data, ts)
             drop = bisect.bisect_left(data, horizon)
             keep_from = max(drop, len(data) - min(cfg["count"], cfg["max_entries"]))
@@ -355,25 +356,24 @@ class ThresholdEngine:
         if agg == "sum":
             width = window / self.SUM_BUCKETS
             idx = int(ts // width)
-            data = st.data if st.data is not None else []
-            for bucket in reversed(data):
-                if bucket[0] == idx:
-                    bucket[1] += val
-                    break
-                if bucket[0] < idx:
-                    data.insert(data.index(bucket) + 1, [idx, val])
-                    break
+            # two parallel arrays: bucket index (sorted) and bucket total
+            idxs, sums = st.data if st.data is not None else (array("q"), array("d"))
+            pos = bisect.bisect_left(idxs, idx)
+            if pos < len(idxs) and idxs[pos] == idx:
+                sums[pos] += val
             else:
-                data.insert(0, [idx, val])
-            low = int(st.last_ts // width) - self.SUM_BUCKETS
-            while data and data[0][0] <= low:
-                data.pop(0)
-            st.data = data
-            total = sum(b[1] for b in data)
+                idxs.insert(pos, idx)
+                sums.insert(pos, val)
+            cut = bisect.bisect_right(idxs, int(st.last_ts // width) - self.SUM_BUCKETS)
+            if cut:
+                del idxs[:cut]
+                del sums[:cut]
+            st.data = (idxs, sums)
+            total = sum(sums)
             return total >= cfg["sum_target"], total
 
         # periodicity
-        data = st.data if st.data is not None else []
+        data = st.data if st.data is not None else array("d")
         pos = bisect.bisect_left(data, ts)
         near = ((pos < len(data) and data[pos] - ts <= cfg["merge"])
                 or (pos > 0 and ts - data[pos - 1] <= cfg["merge"]))
@@ -431,10 +431,10 @@ class ThresholdEngine:
                 # idle beyond the window: start fresh, but keep the count of
                 # cooldown-suppressed matches so the next alert can report it
                 carried = st.suppressed
-                st = _KeyState(self.SAMPLE_EVENTS)
+                st = _KeyState()
                 st.suppressed = carried
             if st is None:
-                st = _KeyState(self.SAMPLE_EVENTS)
+                st = _KeyState()
             if ts > st.last_ts:
                 st.last_ts = ts
 
@@ -446,19 +446,23 @@ class ThresholdEngine:
                 fired, metric = self._update(st, cfg, ts, val)
                 st.events += 1
                 if fired:
-                    out = list(st.samples)
+                    out = list(st.samples or ())
                     out.append(dict(event, _aggregation={
                         "rule_id": rule_id, "aggregation": cfg["agg"], "metric": metric,
                         "group_key": session_key, "window_s": window,
                         "matched_events": st.events, "suppressed_since_last_alert": st.suppressed,
                     }))
                     st.data = None
-                    st.samples.clear()
+                    st.samples = None
                     st.events = 0
                     st.suppressed = 0
                     st.suppress_until = st.last_ts + cfg["suppress"]
                     self.stats["fired"] += 1
                 else:
+                    if st.samples is None:
+                        st.samples = []
+                    elif len(st.samples) >= self.SAMPLE_EVENTS:
+                        del st.samples[0]
                     st.samples.append(_slim(event))
             self.store.put(rule_id, session_key, st)
             self.store.expire(rule_id, wm, window)

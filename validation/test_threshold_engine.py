@@ -93,7 +93,7 @@ def test_fired_events_are_samples_plus_current_event():
     r = rule("r-samples", COUNT5)
     res = [ex.execute_rule(ev(i, raw_event={"blob": "x" * 10000}), r) for i in range(5)]
     events = res[-1][1]
-    assert len(events) == 5
+    assert len(events) == ThresholdEngine.SAMPLE_EVENTS + 1      # slim samples + current event
     assert "raw_event" not in events[0]                  # samples are slim projections
     assert events[-1]["raw_event"]["blob"]               # current event is passed through in full
     assert events[-1]["_aggregation"]["group_key"] == "1.1.1.1"
@@ -251,7 +251,7 @@ def test_per_key_state_is_bounded():
                           ("b-beacon", "1.1.1.1|10.0.0.1|22", BEACON["periodicity"]["min_events"])):
         st = te.store.get(rid, key)
         assert st is not None and len(st.data or ()) <= cap, rid
-        assert len(st.samples) <= ThresholdEngine.SAMPLE_EVENTS
+        assert len(st.samples or ()) <= ThresholdEngine.SAMPLE_EVENTS
 
 
 def test_per_rule_cap_does_not_evict_other_rules():
@@ -269,9 +269,9 @@ def test_per_rule_cap_does_not_evict_other_rules():
 def test_global_cap_evicts_from_largest_rule():
     store = ThresholdStateStore(max_keys_total=10, max_keys_per_rule=100)
     for i in range(2):
-        store.put("small", f"k{i}", _KeyState(1))
+        store.put("small", f"k{i}", _KeyState())
     for i in range(20):
-        store.put("big", f"k{i}", _KeyState(1))
+        store.put("big", f"k{i}", _KeyState())
     assert len(store) == 10
     assert store.keys_per_rule() == {"small": 2, "big": 8}
     assert store.stats["evicted_global_cap"] == 12
