@@ -3,6 +3,25 @@ from datetime import datetime, timezone
 
 logger = logging.getLogger("dfnetx.investigation.narrative")
 
+_asset_ctx = None
+
+
+def _lookup_known_asset(key):
+    """Return asset metadata only for registered assets (DB or assets.yaml), else None.
+
+    Unknown assets fall through to the narrative's existing display defaults.
+    """
+    global _asset_ctx
+    if not key or key == "Unknown":
+        return None
+    if _asset_ctx is None:
+        from dfnetx_core.threat_engine.scoring.asset_context import AssetContextManager
+        _asset_ctx = AssetContextManager()
+    asset = _asset_ctx.get_asset(key)
+    if not asset or asset.get("hostname") in (None, "", "unknown"):
+        return None
+    return asset
+
 class NarrativeGenerator:
     """
     Transforms a raw internal investigation dict into a structured 17-section narrative.
@@ -220,20 +239,18 @@ class NarrativeGenerator:
         environment = "Production"
         
         try:
-            import yaml
-            base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-            assets_path = os.path.join(base_dir, "threat_engine", "scoring", "assets.yaml")
-            if os.path.exists(assets_path):
-                with open(assets_path, "r") as f:
-                    assets = yaml.safe_load(f) or {}
-                asset_data = assets.get(dest_ip) or assets.get(dest_host)
-                if asset_data:
-                    hostname = asset_data.get("hostname", hostname)
-                    owner = asset_data.get("owner", owner)
-                    environment = asset_data.get("environment", environment).title()
-                    tags = asset_data.get("tags", [])
+            # Single source of truth for asset metadata (SQLite asset table -> assets.yaml register).
+            # Previously this block re-parsed assets.yaml itself and never worked: `os` was not
+            # imported, the path resolved under investigation_engine/, and IPs were looked up at
+            # the YAML top level instead of under `assets:`.
+            asset_data = _lookup_known_asset(dest_ip) or _lookup_known_asset(dest_host)
+            if asset_data:
+                hostname = asset_data.get("hostname", hostname)
+                owner = asset_data.get("owner", owner)
+                environment = str(asset_data.get("environment", environment)).title()
+                tags = asset_data.get("tags", []) or []
         except Exception as e:
-            logger.warning(f"Failed to enrich asset info from assets.yaml: {e}")
+            logger.warning(f"Failed to enrich asset info: {e}")
             
         os_name = "Linux (Ubuntu 22.04 LTS)"
         host_lower = hostname.lower()
