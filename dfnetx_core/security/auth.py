@@ -2,6 +2,7 @@
 dfnetx_core/security/auth.py
 API Key + JWT authentication for DfNetX V7.
 """
+import hmac
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -18,12 +19,13 @@ api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 bearer_scheme = HTTPBearer(auto_error=False)
 
 # ── JWT helpers ────────────────────────────────────────────────────────────────
+# PyJWT replaces python-jose (unmaintained; pulls in ecdsa with an unfixed advisory).
 try:
-    from jose import JWTError, jwt as jose_jwt
+    import jwt as jose_jwt  # PyJWT; alias kept so encode/decode call sites are unchanged
     _JWT_AVAILABLE = True
 except ImportError:
     _JWT_AVAILABLE = False
-    logger.warning("python-jose not available — JWT auth disabled")
+    logger.warning("PyJWT not available — JWT auth disabled")
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
@@ -66,7 +68,9 @@ def get_current_user(
 
     # Try API key first
     if api_key:
-        if settings.DFNETX_API_KEY and api_key == settings.DFNETX_API_KEY:
+        if settings.DFNETX_API_KEY and hmac.compare_digest(
+            api_key.encode("utf-8"), settings.DFNETX_API_KEY.encode("utf-8")
+        ):
             return {"sub": "api_key_user", "role": "admin"}
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid API key")
 
