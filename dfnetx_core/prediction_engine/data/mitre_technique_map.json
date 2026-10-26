@@ -1,4 +1,5 @@
 {
+    "_attribution": "Contains material derived from MITRE ATT&CK\u00ae. \u00a9 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation. Used under the MITRE ATT&CK Terms of Use (https://attack.mitre.org/resources/legal-and-branding/terms-of-use/); see NOTICE for the full license and disclaimer. Not endorsed by The MITRE Corporation.",
     "T1110": {
         "name": "Brute Force",
         "tactic": "Credential Access",

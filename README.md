@@ -25,7 +25,7 @@
 - **Multi-source Threat Correlation** — Real-time telemetry correlation across network IDS (Suricata), endpoint EDR (Wazuh), Sysmon, Zeek, and generic SIEM sources
 - **Signature + Behaviour + ML Detection** — Multi-layered detection pipeline combining signature rules, behavioural baselines, statistical anomaly scoring, and ML risk regression
 - **Online Machine Learning** — Embedded MLOps pipeline using online Stochastic Gradient Descent (SGD) with real-time model retraining from analyst feedback
-- **MITRE ATT&CK Mapping** — Automatic technique, tactic, and kill-chain stage annotation for every alert and correlated incident
+- **MITRE ATT&CK® Mapping** — Automatic technique, tactic, and kill-chain stage annotation for every alert and correlated incident
 - **Explainable AI** — Linear SHAP-like feature attributions providing top-3 risk drivers for transparent analyst triage
 - **Investigation Automation** — AI-generated threat narratives, attack timelines, and remediation recommendations via GPT-4o or Gemini 1.5 Flash
 - **Docker-based Deployment** — 8-container microservice topology deployable with a single `docker compose up` command
@@ -54,7 +54,9 @@
 - [Testing](#testing)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
+- [Responsible Use](#responsible-use)
 - [License](#license)
+- [Third-Party Notices](#third-party-notices)
 - [Acknowledgements](#acknowledgements)
 
 ---
@@ -871,9 +873,33 @@ python validation/test_dfnetx_v8.py    # Must pass before making changes
 
 ---
 
+## Responsible Use
+
+DfNetX includes attack-simulation tooling and a deliberately vulnerable lab target (DVWA). Use them only against systems you own or are explicitly authorised, in writing, to test.
+
+- **Authorisation.** In India, the Information Technology Act, 2000 makes accessing, extracting data from, introducing contaminants into, damaging or disrupting a computer system *without the permission of its owner or person in charge* a civil wrong under Section 43, and an offence under Section 66 when done dishonestly or fraudulently. Other jurisdictions have comparable laws. Keep a written authorisation record for every test; a template is provided in [docs/TEST_AUTHORIZATION_TEMPLATE.md](docs/TEST_AUTHORIZATION_TEMPLATE.md).
+- **Lab isolation.** The intended test scope is the local DVWA container. Keep it bound to `127.0.0.1` (the default `DFNETX_LAB_BIND_ADDR` in `.env.example`). DVWA's own documentation warns never to expose it to the Internet.
+- **Threat-intelligence API keys.** DfNetX ships no API keys. The free or academic tiers of VirusTotal (Public API), AbuseIPDB (Free plan) and Shodan (academic accounts), and the free ip-api.com endpoint, are restricted to non-commercial use by their providers' terms. You are responsible for supplying keys whose licence covers your use, for example a commercial plan for any commercial deployment, and for complying with each provider's terms, including Shodan's attribution requirement. Links to each provider's terms are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md#5-third-party-threat-intelligence-and-ai-services).
+- **AI providers.** When the optional AI layer is enabled, alert and report content (which may include IP addresses, hostnames and usernames) is sent to the configured provider (OpenAI or Google Gemini). Do not send real personal data to a provider tier whose terms do not permit it.
+
+This section describes the project's intended use. It is not legal advice.
+
+---
+
 ## License
 
-MIT License. See [LICENSE](LICENSE) for the full text.
+DfNetX / DfNetX Core is released under the MIT License. Copyright (c) 2026 Arghya Mahajan. See [LICENSE](LICENSE) for the full text.
+
+---
+
+## Third-Party Notices
+
+DfNetX depends on, orchestrates or embeds third-party components that remain under their own licenses. See [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the full inventory. In summary:
+
+- **Python dependencies** are installed from PyPI under permissive licenses (MIT, BSD, Apache-2.0, PSF-2.0), plus certifi and the optional tqdm under MPL-2.0.
+- **Suricata (GPL-2.0), Wazuh (GPL-2.0), DVWA (GPL-3.0) and MySQL (GPL-2.0)** are referenced as upstream container images in `docker-compose.yml`. They are pulled at runtime and are not modified or redistributed by this repository.
+- **Chart.js** (MIT) is loaded from a CDN by the dashboard.
+- **MITRE ATT&CK®**: technique and tactic data are used under the [MITRE ATT&CK Terms of Use](https://attack.mitre.org/resources/legal-and-branding/terms-of-use/). © 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation. MITRE ATT&CK and ATT&CK are registered trademarks of The MITRE Corporation. DfNetX is not affiliated with, sponsored by or endorsed by The MITRE Corporation.
 
 ---
 
@@ -883,8 +909,8 @@ MIT License. See [LICENSE](LICENSE) for the full text.
 - [Wazuh](https://wazuh.com/) — Open XDR and SIEM platform
 - [FastAPI](https://fastapi.tiangolo.com/) by Sebastián Ramírez
 - [DVWA](https://dvwa.co.uk/) — Damn Vulnerable Web Application by Robin Wood
-- [MITRE ATT&CK](https://attack.mitre.org/) — Adversary tactics and techniques knowledge base
-- [python-jose](https://github.com/mpdavis/python-jose) — JWT for Python
+- [MITRE ATT&CK®](https://attack.mitre.org/) — Adversary tactics and techniques knowledge base (used under the MITRE ATT&CK Terms of Use; no endorsement implied)
+- [PyJWT](https://github.com/jpadilla/pyjwt) — JWT for Python
 - [ReportLab](https://www.reportlab.com/) — PDF generation
 - [Pydantic](https://docs.pydantic.dev/) — Data validation using Python type hints
 - [NumPy](https://numpy.org/) — Scientific computing for ML feature pipelines
