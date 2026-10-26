@@ -1,6 +1,10 @@
-﻿from dfnetx_core.threat_engine.detection.matcher import EventMatcher
+﻿import hashlib
+
+from dfnetx_core.threat_engine.detection.matcher import EventMatcher
 
 class RDFExecutor:
+    MAX_KEY_PART = 128
+
     def __init__(self, threshold_engine=None, sequence_engine=None, attack_chain_engine=None):
         self.matcher = EventMatcher()
         self.threshold_engine = threshold_engine
@@ -92,7 +96,11 @@ class RDFExecutor:
                     missing += 1
                     key_parts.append("unknown")
                 else:
-                    key_parts.append(str(val))
+                    part = str(val)
+                    if len(part) > self.MAX_KEY_PART:
+                        # e.g. a command line: keep state keys small and bounded
+                        part = "h:" + hashlib.sha256(part.encode("utf-8", "replace")).hexdigest()[:24]
+                    key_parts.append(part)
             # If every group_by field is missing, do not pool the event into one shared
             # "unknown" bucket: that aggregates unrelated entities (false positives) and
             # lets one entity's cooldown mask another's (false negatives).

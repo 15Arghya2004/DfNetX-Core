@@ -389,3 +389,12 @@ def test_schema_accepts_stateful_keys_and_rejects_bad_ones():
     assert not v.validate_dict(_full_rule(aggregation="median"))[0]
     assert not v.validate_dict(_full_rule(time_window_seconds=10 ** 6))[0]
     assert not v.validate_dict(_full_rule(group_by=[]))[0]
+
+
+def test_long_group_values_are_hashed_into_short_keys():
+    ex, te, _ = make()
+    r = rule("r-longkey", dict(COUNT5, group_by=["process.command_line"]))
+    cmd = "powershell -enc " + "A" * 5000
+    fires(ex, r, [ev(i, process={"command_line": cmd}) for i in range(2)])
+    (key,) = te.store._rules["r-longkey"].keys()
+    assert key.startswith("h:") and len(key) < 40
