@@ -420,3 +420,81 @@ def test_security_headers_and_csp_on_dashboard_and_api(client):
     nginx = _read("nginx.conf")
     from dfnetx_core.security.headers import CONTENT_SECURITY_POLICY
     assert f'add_header Content-Security-Policy "{CONTENT_SECURITY_POLICY}" always;' in nginx
+
+
+# ── M3: preflight rejects weak secrets; L2: constant-time token compare ───────
+
+import subprocess  # noqa: E402
+import sys  # noqa: E402
+
+
+@pytest.mark.parametrize("api_key,jwt_secret,expect_ok", [
+    (TEST_API_KEY, TEST_JWT_SECRET, True),
+    ("testkey", TEST_JWT_SECRET, False),                      # README/test placeholder
+    ("dev-key", TEST_JWT_SECRET, False),
+    ("change-me-strong-random-key", TEST_JWT_SECRET, False),  # shipped default
+    ("CHANGE-ME-but-long-enough-0123456789", TEST_JWT_SECRET, False),
+    ("a" * 23 + "Z", TEST_JWT_SECRET, False),                 # low variety
+    ("Short-But-Random-9x7", TEST_JWT_SECRET, False),         # < 24 chars
+    (TEST_API_KEY, "x", False),                               # 1-char JWT secret
+    (TEST_API_KEY, "Jt5Wq8Lm2Rx7Vb4Nc9Pz3Ks6Hf1Gd0Y", False),  # 31 chars
+    (TEST_API_KEY, "change-me-32-char-minimum-secret", False),
+    ("", TEST_JWT_SECRET, False),
+])
+def test_preflight_secret_strength(strong_settings, api_key, jwt_secret, expect_ok):
+    from dfnetx_core.config.startup import validate_environment
+    strong_settings.DFNETX_API_KEY = api_key
+    strong_settings.JWT_SECRET_KEY = jwt_secret
+    try:
+        errors = [e for e in validate_environment() if "requires a strong" in e]
+    finally:
+        strong_settings.DFNETX_API_KEY = TEST_API_KEY
+        strong_settings.JWT_SECRET_KEY = TEST_JWT_SECRET
+    assert (errors == []) is expect_ok, errors
+    for e in errors:  # never echo the secret itself
+        if api_key and len(api_key) > 3:
+            assert api_key not in e
+        if jwt_secret and len(jwt_secret) > 3:
+            assert jwt_secret not in e
+
+
+def test_preflight_warns_loudly_when_auth_disabled(strong_settings, caplog):
+    from dfnetx_core.config.startup import validate_environment
+    strong_settings.AUTH_ENABLED = False
+    try:
+        with caplog.at_level("WARNING", logger="dfnetx.startup"):
+            validate_environment()
+    finally:
+        strong_settings.AUTH_ENABLED = True
+    assert any("authentication is DISABLED" in r.getMessage() for r in caplog.records)
+
+
+def _start_main(env_overrides, tmp_path):
+    env = {k: v for k, v in os.environ.items() if not k.endswith("_FILE")}
+    env.update({"DATA_DIR": str(tmp_path), "DFNETX_AUTH_ENABLED": "true"}, **env_overrides)
+    code = "import main; print('STARTUP_OK')"
+    return subprocess.run([sys.executable, "-c", code], cwd=REPO_ROOT, env=env,
+                          capture_output=True, text=True, timeout=120)
+
+
+def test_app_refuses_to_start_with_weak_api_key(tmp_path):
+    r = _start_main({"DFNETX_API_KEY": "testkey", "JWT_SECRET_KEY": TEST_JWT_SECRET}, tmp_path)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "STARTUP_OK" not in r.stdout
+    assert "DFNETX_API_KEY" in r.stdout and "testkey" not in r.stdout
+
+
+def test_app_starts_with_strong_secrets(tmp_path):
+    r = _start_main({"DFNETX_API_KEY": TEST_API_KEY, "JWT_SECRET_KEY": TEST_JWT_SECRET}, tmp_path)
+    assert r.returncode == 0 and "STARTUP_OK" in r.stdout, r.stdout + r.stderr
+
+
+def test_token_endpoint_uses_constant_time_compare(client):
+    assert client.post("/api/v1/admin/auth/token").status_code == 401
+    assert client.post("/api/v1/admin/auth/token", headers={"X-API-Key": TEST_API_KEY + "x"}).status_code == 401
+    assert client.post("/api/v1/admin/auth/token", headers={"X-API-Key": TEST_API_KEY[:-1]}).status_code == 401
+    r = client.post("/api/v1/admin/auth/token", headers={"X-API-Key": TEST_API_KEY})
+    assert r.status_code == 200 and r.json()["token_type"] == "bearer"
+    with open(os.path.join(REPO_ROOT, "dfnetx_core", "api", "admin_routes.py"), encoding="utf-8") as fh:
+        src = fh.read()
+    assert "hmac.compare_digest" in src and "!= cfg.DFNETX_API_KEY" not in src

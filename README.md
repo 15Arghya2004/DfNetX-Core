@@ -526,10 +526,12 @@ source .venv/bin/activate
 
 pip install -r requirements.txt
 
-export DFNETX_API_KEY="dev-key"
-export JWT_SECRET_KEY="dev-secret-32-chars-minimum!!"
+# Startup refuses placeholder or short secrets while auth is enabled
+# (API key >= 24 chars, JWT secret >= 32 chars). Generate random ones:
+export DFNETX_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export JWT_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
 export DATA_DIR="./data"
-export DFNETX_AUTH_ENABLED="false"
+# DFNETX_AUTH_ENABLED=false turns off ALL authentication (logged as a security warning).
 
 uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
@@ -551,8 +553,8 @@ Copy `.env.example` to `.env`. Key variables:
 
 | Variable | Required | Description |
 |---|---|---|
-| `DFNETX_API_KEY` | Yes | Master API key for collector and external authentication |
-| `JWT_SECRET_KEY` | Yes | JWT HS256 signing secret (minimum 32 characters) |
+| `DFNETX_API_KEY` | Yes | Master API key for collector and external authentication (minimum 24 characters; known placeholders are rejected at startup) |
+| `JWT_SECRET_KEY` | Yes | JWT HS256 signing secret (minimum 32 characters; known placeholders are rejected at startup) |
 | `DFNETX_AUTH_ENABLED` | No | Global authentication enforcement toggle (default: `true`) |
 | `DFNETX_ENABLE_DOCS` | No | Serve `/docs`, `/redoc` and `/openapi.json` (default: `false`; enable only for local development) |
 | `DFNETX_WS_ALLOWED_ORIGINS` | No | Comma-separated extra browser origins allowed to open `/ws/live` (same-origin is always allowed) |
