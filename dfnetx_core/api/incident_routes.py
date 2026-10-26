@@ -41,7 +41,10 @@ async def export_json(request: Request, incident_id: str):
     if not invest_engine:
         raise HTTPException(status_code=503, detail="Investigation engine offline")
         
-    path = invest_engine.export_json(incident_id)
+    try:
+        path = invest_engine.export_json(incident_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     if not path or not os.path.exists(path):
         raise HTTPException(status_code=404, detail="JSON export failed or not found")
     return FileResponse(path, media_type='application/json', filename=os.path.basename(path))
@@ -52,7 +55,10 @@ async def export_pdf(request: Request, incident_id: str, report_type: str = "tec
     if not invest_engine:
         raise HTTPException(status_code=503, detail="Investigation engine offline")
         
-    path = invest_engine.export_pdf(incident_id, report_type=report_type)
+    try:
+        path = invest_engine.export_pdf(incident_id, report_type=report_type)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     if not path or not os.path.exists(path):
         raise HTTPException(status_code=404, detail="PDF export failed or not found")
     return FileResponse(path, media_type='application/pdf', filename=os.path.basename(path))

@@ -38,7 +38,10 @@ async def get_rule(request: Request, rule_id: str):
     rule_studio = getattr(request.app.state.engines, "rule_studio", None)
     if not rule_studio:
         raise HTTPException(status_code=503, detail="Rule Studio offline")
-    rule = rule_studio.get_rule(rule_id)
+    try:
+        rule = rule_studio.get_rule(rule_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     if not rule:
         raise HTTPException(status_code=404, detail="Rule not found")
     return rule
@@ -58,7 +61,11 @@ async def delete_rule(request: Request, rule_id: str, _user: dict = Depends(requ
     rule_studio = getattr(request.app.state.engines, "rule_studio", None)
     if not rule_studio:
         raise HTTPException(status_code=503, detail="Rule Studio offline")
-    if rule_studio.delete_rule(rule_id):
+    try:
+        deleted = rule_studio.delete_rule(rule_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if deleted:
         return {"status": "success", "message": f"Rule {rule_id} deleted."}
     raise HTTPException(status_code=404, detail="Rule not found")
 

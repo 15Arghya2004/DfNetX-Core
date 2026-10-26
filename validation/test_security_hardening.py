@@ -170,3 +170,138 @@ def test_incident_and_investigation_writes_require_analyst(client):
     analyst = _jwt("soc_analyst")
     r = client.post("/api/v1/investigations/generate/1.2.3.4", headers=analyst)
     assert r.status_code == 200, r.text
+
+
+# ── C2: rule id path traversal + validator bypass ─────────────────────────────
+
+def _valid_flat_rule(rule_id=None, name="Security regression rule"):
+    rule = {
+        "rule_name": name,
+        "description": "Regression rule created by test_security_hardening",
+        "category": "Authentication",
+        "severity": "high",
+        "confidence": 80,
+        "base_risk_score": 60,
+        "version": "1",
+        "mitre_mapping": [{"tactic": "Credential Access", "technique_id": "T1110"}],
+        "conditions": {"all": [{"field": "event_type", "operator": "equals", "value": "sec_regression_never_matches"}]},
+        "recommended_actions": [{"step": 1, "action": "Investigate."}],
+    }
+    if rule_id is not None:
+        rule["rule_id"] = rule_id
+    return rule
+
+
+@pytest.mark.parametrize("bad_id", [
+    "../../../TRAVERSAL_PROOF",
+    "..",
+    ".hidden",
+    "a/b",
+    "a\\b",
+    "x" * 65,
+    "",
+    "rule id with spaces",
+])
+def test_rule_create_rejects_unsafe_ids(client, strong_settings, bad_id):
+    rule = _valid_flat_rule()
+    rule["metadata"] = {"id": bad_id} if bad_id else {"id": "../x"}
+    rule["metadata"].update({"name": rule["rule_name"], "description": "d",
+                             "threat_category": "Authentication", "version": "1"})
+    before = set(os.listdir(os.path.dirname(strong_settings.DATA_DIR.rstrip("/")) or "/"))
+    r = client.post("/api/v1/rules/", json={"rule": rule}, headers=_auth())
+    assert r.status_code == 400, r.text
+    after = set(os.listdir(os.path.dirname(strong_settings.DATA_DIR.rstrip("/")) or "/"))
+    assert not any(n.startswith("TRAVERSAL_PROOF") for n in after - before)
+
+
+def test_rule_studio_never_writes_outside_rules_dir(tmp_path, monkeypatch):
+    from dfnetx_core.rule_define_studio.studio import RuleStudio
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    get_settings().ensure_dirs()
+    studio = RuleStudio()
+    rule = _valid_flat_rule(rule_id="../../escape")
+    with pytest.raises(ValueError):
+        studio.create_rule(rule)
+    assert not (tmp_path / "escape.json").exists()
+    with pytest.raises(ValueError):
+        studio.get_rule("../../escape")
+    with pytest.raises(ValueError):
+        studio.update_rule("../escape", _valid_flat_rule())
+    with pytest.raises(ValueError):
+        studio.delete_rule("../escape")
+
+
+def test_invalid_rules_are_rejected(client):
+    # The schema only accepts UUIDv4 rule ids; a safe-charset id is still rejected.
+    assert client.post("/api/v1/rules/", json={"rule": _valid_flat_rule(rule_id="not-a-uuid")},
+                       headers=_auth()).status_code == 400
+    # Missing every required field: the validator's (False, err) tuple must be honoured.
+    r = client.post("/api/v1/rules/", json={"rule": {"rule_name": "incomplete"}}, headers=_auth())
+    assert r.status_code == 400
+    assert "validation failed" in r.text.lower()
+    bad_type = _valid_flat_rule()
+    bad_type["confidence"] = "high"
+    assert client.post("/api/v1/rules/", json={"rule": bad_type}, headers=_auth()).status_code == 400
+
+
+def test_valid_rule_crud_roundtrip_persists_loadable_rule(client):
+    from dfnetx_core.threat_engine.rdf_runtime.rdf_validator import RDFValidator
+    rule_id = "5ec0a11d-0000-4000-8000-000000000001"
+    client.delete(f"/api/v1/rules/{rule_id}", headers=_auth())
+    r = client.post("/api/v1/rules/", json={"rule": _valid_flat_rule(rule_id=rule_id)}, headers=_auth())
+    assert r.status_code == 200, r.text
+    stored = client.get(f"/api/v1/rules/{rule_id}", headers=_auth())
+    assert stored.status_code == 200
+    ok, err = RDFValidator().validate_dict(stored.json())
+    assert ok, err  # what the API stores must pass the loader's schema
+
+    r = client.put(f"/api/v1/rules/{rule_id}", json={"rule": _valid_flat_rule(name="Updated")}, headers=_auth())
+    assert r.status_code == 200, r.text
+    updated = client.get(f"/api/v1/rules/{rule_id}", headers=_auth()).json()
+    assert updated["rule_name"] == "Updated" and updated["version"] == "2"
+    assert RDFValidator().validate_dict(updated)[0]
+
+    bad = _valid_flat_rule()
+    bad["severity"] = 5
+    assert client.put(f"/api/v1/rules/{rule_id}", json={"rule": bad}, headers=_auth()).status_code == 400
+    assert client.delete(f"/api/v1/rules/{rule_id}", headers=_auth()).status_code == 200
+    assert client.get(f"/api/v1/rules/{rule_id}", headers=_auth()).status_code == 404
+
+
+def test_metadata_format_rule_is_stored_loadable(client):
+    from dfnetx_core.threat_engine.rdf_runtime.rdf_validator import RDFValidator
+    rule_id = "5ec0a11d-0000-4000-8000-000000000002"
+    client.delete(f"/api/v1/rules/{rule_id}", headers=_auth())
+    rule = {
+        "metadata": {"id": rule_id, "name": "Meta rule", "description": "d",
+                     "threat_category": "Authentication", "version": 3,
+                     "mitre_attack": [{"tactic": "Credential Access", "technique_id": "T1110"}]},
+        "threat_scoring": {"base_severity": "high", "confidence": 70, "default_risk_score": 40},
+        "detection": {"conditions": {"all": [{"field": "event_type", "operator": "equals", "value": "never"}]}},
+        "explanation": {"recommended_actions": [{"step": 1, "action": "Investigate."}]},
+    }
+    r = client.post("/api/v1/rules/", json={"rule": rule}, headers=_auth())
+    assert r.status_code == 200, r.text
+    stored = client.get(f"/api/v1/rules/{rule_id}", headers=_auth()).json()
+    assert stored["metadata"]["version"] == "3"
+    assert RDFValidator().validate_dict(stored)[0]
+    assert client.delete(f"/api/v1/rules/{rule_id}", headers=_auth()).status_code == 200
+
+
+# ── M4: PDF export report_type path traversal ─────────────────────────────────
+
+@pytest.mark.parametrize("report_type", ["../../../../tmp/x", "executive/../../x", "nope"])
+def test_pdf_export_rejects_unknown_report_type(client, report_type):
+    r = client.get("/api/v1/incidents/INC-X/export/pdf", params={"report_type": report_type}, headers=_auth())
+    assert r.status_code == 400, r.text
+
+
+def test_safe_child_path_confines_to_base(tmp_path):
+    from dfnetx_core.security.paths import safe_child_path
+    assert safe_child_path(str(tmp_path), "a.pdf") == os.path.join(os.path.realpath(tmp_path), "a.pdf")
+    for name in ("../a.pdf", "sub/a.pdf", "/etc/passwd"):
+        with pytest.raises(ValueError):
+            safe_child_path(str(tmp_path), name)
+    (tmp_path / "link.json").symlink_to("/etc/hostname")
+    with pytest.raises(ValueError):
+        safe_child_path(str(tmp_path), "link.json")
