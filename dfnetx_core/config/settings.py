@@ -49,6 +49,9 @@ class Settings:
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = int(os.getenv("JWT_EXPIRE_MINUTES", "480"))
     AUTH_ENABLED: bool = os.getenv("DFNETX_AUTH_ENABLED", "true").lower() == "true"
+    # Interactive API docs (/docs, /redoc, /openapi.json). Off by default; enable only
+    # for local development.
+    ENABLE_DOCS: bool = os.getenv("DFNETX_ENABLE_DOCS", "false").lower() == "true"
 
     # ── AI Integration ─────────────────────────────────────────
     OPENAI_API_KEY: str = _get_secret("OPENAI_API_KEY", "")

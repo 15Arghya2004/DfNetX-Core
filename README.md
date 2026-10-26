@@ -511,7 +511,7 @@ Navigate to **http://localhost** — the SOC dashboard displays live event feeds
 ```bash
 curl http://localhost:8000/ready
 curl -H "X-API-Key: your-api-key" http://localhost:8000/api/v1/dashboard/alerts
-# Interactive API documentation at http://localhost:8000/docs
+# Interactive API documentation at http://localhost:8000/docs (only when DFNETX_ENABLE_DOCS=true)
 ```
 
 ---
@@ -554,6 +554,9 @@ Copy `.env.example` to `.env`. Key variables:
 | `DFNETX_API_KEY` | Yes | Master API key for collector and external authentication |
 | `JWT_SECRET_KEY` | Yes | JWT HS256 signing secret (minimum 32 characters) |
 | `DFNETX_AUTH_ENABLED` | No | Global authentication enforcement toggle (default: `true`) |
+| `DFNETX_ENABLE_DOCS` | No | Serve `/docs`, `/redoc` and `/openapi.json` (default: `false`; enable only for local development) |
+
+Every `/api/v1/*` route requires an `X-API-Key` header or a `Bearer` JWT. Only `/ready`, `/api/v1/admin/health`, `/api/v1/admin/ready`, `/api/v1/admin/auth/token` (which checks the key itself) and the static dashboard are public. Rule and connector changes require the `admin` role; incident and investigation actions require `soc_analyst` or higher.
 
 ### AI Integration
 
@@ -694,7 +697,7 @@ Server pushes every 2 seconds:
 }
 ```
 
-Interactive API documentation is available at `http://localhost:8000/docs` when running.
+Interactive API documentation is available at `http://localhost:8000/docs` when the server runs with `DFNETX_ENABLE_DOCS=true`. It is disabled by default.
 
 ---
 

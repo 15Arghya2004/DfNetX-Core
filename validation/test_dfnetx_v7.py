@@ -1,14 +1,19 @@
 """
 validation/test_dfnetx_v7.py
 DfNetX V7 ÔÇö Full Validation Suite
-Runs against the live FastAPI app on http://localhost:8000
+Runs against the live FastAPI app (default http://localhost:8000, override with DFNETX_TEST_BASE_URL)
 Tests all 10 planned validation cases.
 """
+import os
 import time
 import sys
 import requests
 
-BASE_URL = "http://localhost:8000/api/v1"
+# Target server and credentials are configurable so the suite can run against
+# any instance: DFNETX_TEST_BASE_URL (server root) and DFNETX_TEST_API_KEY.
+SERVER_URL = os.getenv("DFNETX_TEST_BASE_URL", "http://localhost:8000").rstrip("/")
+BASE_URL = f"{SERVER_URL}/api/v1"
+TEST_API_KEY = os.getenv("DFNETX_TEST_API_KEY", "testkey")
 
 # Monkeypatch requests to automatically include X-API-Key auth header for DfNetX V10 compliance
 _orig_get = requests.get
@@ -17,19 +22,19 @@ _orig_delete = requests.delete
 
 def auth_get(*args, **kwargs):
     headers = kwargs.get("headers", {}) or {}
-    headers["X-API-Key"] = "testkey"
+    headers["X-API-Key"] = TEST_API_KEY
     kwargs["headers"] = headers
     return _orig_get(*args, **kwargs)
 
 def auth_post(*args, **kwargs):
     headers = kwargs.get("headers", {}) or {}
-    headers["X-API-Key"] = "testkey"
+    headers["X-API-Key"] = TEST_API_KEY
     kwargs["headers"] = headers
     return _orig_post(*args, **kwargs)
 
 def auth_delete(*args, **kwargs):
     headers = kwargs.get("headers", {}) or {}
-    headers["X-API-Key"] = "testkey"
+    headers["X-API-Key"] = TEST_API_KEY
     kwargs["headers"] = headers
     return _orig_delete(*args, **kwargs)
 

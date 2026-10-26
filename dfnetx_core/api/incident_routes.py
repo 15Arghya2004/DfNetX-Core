@@ -57,7 +57,7 @@ async def export_pdf(request: Request, incident_id: str, report_type: str = "tec
         raise HTTPException(status_code=404, detail="PDF export failed or not found")
     return FileResponse(path, media_type='application/pdf', filename=os.path.basename(path))
 
-@router.post("/{incident_id}/assign", response_model=IncidentAssignResponse, summary="Assign incident case")
+@router.post("/{incident_id}/assign", response_model=IncidentAssignResponse, summary="Assign incident case", dependencies=[Depends(require_soc_analyst)])
 async def assign_incident(request: Request, incident_id: str, assignee: str):
     invest_engine = getattr(request.app.state.engines, "investigation", None)
     if not invest_engine:
@@ -66,7 +66,7 @@ async def assign_incident(request: Request, incident_id: str, assignee: str):
     invest_engine.case_store.assign_case(incident_id, "system", assignee)
     return {"status": "success", "incident_id": incident_id, "assignee": assignee}
 
-@router.post("/{incident_id}/close", response_model=IncidentCloseResponse, summary="Close incident case")
+@router.post("/{incident_id}/close", response_model=IncidentCloseResponse, summary="Close incident case", dependencies=[Depends(require_soc_analyst)])
 async def close_incident(request: Request, incident_id: str):
 
     invest_engine = getattr(request.app.state.engines, "investigation", None)
@@ -136,7 +136,7 @@ async def close_incident(request: Request, incident_id: str):
 
     return {"status": "success", "incident_id": incident_id, "case_status": "CLOSED"}
 
-@router.post("/{incident_id}/reopen", response_model=IncidentReopenResponse, summary="Reopen incident case")
+@router.post("/{incident_id}/reopen", response_model=IncidentReopenResponse, summary="Reopen incident case", dependencies=[Depends(require_soc_analyst)])
 async def reopen_incident(request: Request, incident_id: str):
     invest_engine = getattr(request.app.state.engines, "investigation", None)
     if not invest_engine:
