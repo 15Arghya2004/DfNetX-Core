@@ -176,6 +176,18 @@ class SuppressionEngine:
         return {"window_id": window_id, "name": name, "scope": scope,
                 "start_time": start_time, "end_time": end_time}
 
+    def remove_maintenance_window(self, window_id: str) -> bool:
+        """Deactivate a maintenance window. Previously windows could be created but never removed."""
+        conn = self._connect()
+        try:
+            cur = conn.execute(
+                "UPDATE maintenance_windows SET active=0 WHERE window_id=? AND active=1", (window_id,)
+            )
+            conn.commit()
+            return cur.rowcount > 0
+        finally:
+            conn.close()
+
     def list_maintenance_windows(self, active_only: bool = True) -> List[dict]:
         where = "WHERE active=1" if active_only else ""
         conn = self._connect()

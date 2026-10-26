@@ -52,6 +52,11 @@ class JSONExporter:
                         report_data = json.loads(rj)
                     except Exception:
                         report_data = {}
+            if (not isinstance(report_data, dict) or not report_data) and "report_data" not in payload \
+                    and "report_json" not in payload:
+                # A flat ReportBuilder report (no ReportStore wrapper) - export it as-is,
+                # consistent with PDF export (`report.get("report_data") or report`).
+                report_data = payload
 
             if isinstance(report_data, dict) and report_data:
                 # Merge ALL report_data fields into the top-level document.
@@ -70,7 +75,9 @@ class JSONExporter:
                         export_doc[key] = value
 
                 # Ensure the nested report_data is also present for compatibility
-                export_doc["report_data"] = report_data
+                # (not for flat reports, which would otherwise be duplicated in the file)
+                if report_data is not payload:
+                    export_doc["report_data"] = report_data
 
             # Ensure parent directories exist
             os.makedirs(os.path.dirname(output_path), exist_ok=True)

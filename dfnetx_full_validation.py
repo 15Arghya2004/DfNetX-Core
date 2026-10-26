@@ -772,9 +772,13 @@ for path in ["/dashboard/investigations", "/dashboard/alerts", "/soar/audit"]:
 # ── SECTION 16: PYTEST SUITE ──────────────────────────────────────────────────
 print("\n[SECTION 16] Pytest Validation Suites")
 
-import os, subprocess
+import os, subprocess, tempfile
 env = os.environ.copy()
-env["DATA_DIR"] = "c:/Users/15arg/mini-soc-defense-platform/data"
+# Run the in-process pytest suites on a throwaway DATA_DIR: they create suppressions,
+# maintenance windows and rules, and must never mutate the live platform's data.
+_pytest_data_dir = tempfile.mkdtemp(prefix="dfnetx-validation-")
+env["DATA_DIR"] = _pytest_data_dir
+REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
 
 result = subprocess.run(
     [sys.executable, "-X", "utf8", "-m", "pytest",
@@ -784,7 +788,7 @@ result = subprocess.run(
      "validation/test_dfnetx_v8.py",
      "-v", "--tb=short", "-q"],
     capture_output=True, text=True,
-    cwd="c:/Users/15arg/mini-soc-defense-platform",
+    cwd=REPO_ROOT,
     env=env
 )
 

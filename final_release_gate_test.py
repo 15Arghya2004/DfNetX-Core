@@ -118,7 +118,9 @@ time.sleep(6) # Allow queue worker processing
 # PHASE 3: DATABASE AUDIT (Direct SQLite Queries)
 # ------------------------------------------------------------------------------
 print(f"\n[PHASE 3] Direct Database Audit (sqlite3)...")
-db_path = os.path.join(os.path.dirname(__file__), "data", "events", "events.db")
+# Must point at the same DATA_DIR the running backend uses (default: <repo>/data)
+_data_dir = os.environ.get("DATA_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+db_path = os.path.join(_data_dir, "events", "events.db")
 db_events_count = 0
 try:
     conn = sqlite3.connect(db_path)

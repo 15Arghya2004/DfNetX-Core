@@ -766,7 +766,7 @@ def run():
          "validation/test_v10_dashboard_explainability.py",
          "-v", "--tb=short", "-q"],
         capture_output=True, text=True,
-        cwd="c:/Users/15arg/mini-soc-defense-platform"
+        cwd=os.path.dirname(os.path.abspath(__file__))
     )
     lines = result.stdout.strip().split("\n")
     summary = [l for l in lines if "passed" in l or "failed" in l]

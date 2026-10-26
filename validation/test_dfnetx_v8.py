@@ -148,31 +148,42 @@ run_test("13. Rule Hot Reloading", test_hot_reload)
 suppression = SuppressionEngine()
 
 def test_suppression_ip_whitelist():
-    suppression.add_suppression(suppression_type="ip_whitelist", value="192.168.5.5", reason="Test whitelist")
-    mock_alert = {"source_ip": "192.168.5.5", "severity": "high", "rule_id": "some-rule"}
-    suppressed, reason = suppression.should_suppress(mock_alert)
-    print(f"DEBUG IP WHITELIST: suppressed={suppressed}, reason={reason}")
-    assert suppressed is True
+    created = suppression.add_suppression(suppression_type="ip_whitelist", value="192.168.5.5", reason="Test whitelist")
+    try:
+        mock_alert = {"source_ip": "192.168.5.5", "severity": "high", "rule_id": "some-rule"}
+        suppressed, reason = suppression.should_suppress(mock_alert)
+        print(f"DEBUG IP WHITELIST: suppressed={suppressed}, reason={reason}")
+        assert suppressed is True
+    finally:  # never leave test suppressions active in a shared DATA_DIR
+        suppression.remove_suppression(created["suppression_id"])
 
 run_test("14. Suppression - IP Whitelist", test_suppression_ip_whitelist)
 
 # ── 15. Suppression — Rule ID ─────────────────────────────────────────────────
 def test_suppression_rule_id():
     rule_id = "00000000-0000-4000-8000-000000000001"
-    suppression.add_suppression(suppression_type="rule_suppression", value=rule_id, reason="Test rule suppress")
-    mock_alert = {"source_ip": "10.0.0.1", "rule_id": rule_id, "severity": "high"}
-    suppressed, reason = suppression.should_suppress(mock_alert)
-    print(f"DEBUG RULE ID SUPPRESSION: suppressed={suppressed}, reason={reason}")
-    assert suppressed is True
+    created = suppression.add_suppression(suppression_type="rule_suppression", value=rule_id, reason="Test rule suppress")
+    try:
+        mock_alert = {"source_ip": "10.0.0.1", "rule_id": rule_id, "severity": "high"}
+        suppressed, reason = suppression.should_suppress(mock_alert)
+        print(f"DEBUG RULE ID SUPPRESSION: suppressed={suppressed}, reason={reason}")
+        assert suppressed is True
+    finally:
+        suppression.remove_suppression(created["suppression_id"])
 
 run_test("15. Suppression - Rule ID Suppression", test_suppression_rule_id)
 
 # ── 16. Suppression — Maintenance Window ─────────────────────────────────────
 def test_suppression_maintenance():
-    suppression.add_maintenance_window(name="Test Window", start_time="2000-01-01T00:00:00Z", end_time="2099-12-31T23:59:59Z")
-    mock_alert = {"source_ip": "10.0.0.99", "rule_id": "some-other-rule", "severity": "medium"}
-    suppressed, reason = suppression.should_suppress(mock_alert)
-    assert suppressed is True
+    window = suppression.add_maintenance_window(name="Test Window", start_time="2000-01-01T00:00:00Z", end_time="2099-12-31T23:59:59Z")
+    try:
+        mock_alert = {"source_ip": "10.0.0.99", "rule_id": "some-other-rule", "severity": "medium"}
+        suppressed, reason = suppression.should_suppress(mock_alert)
+        assert suppressed is True
+    finally:  # a global 2000-2099 window left active suppresses every future alert
+        assert suppression.remove_maintenance_window(window["window_id"]) is True
+    suppressed_after, _ = suppression.should_suppress(mock_alert)
+    assert suppressed_after is False
 
 run_test("16. Suppression - Maintenance Window", test_suppression_maintenance)
 
