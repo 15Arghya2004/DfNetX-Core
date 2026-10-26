@@ -432,6 +432,7 @@ import sys  # noqa: E402
     (TEST_API_KEY, TEST_JWT_SECRET, True),
     ("testkey", TEST_JWT_SECRET, False),                      # README/test placeholder
     ("dev-key", TEST_JWT_SECRET, False),
+    ("your-strong-api-key-here", TEST_JWT_SECRET, False),      # README example, 24 chars
     ("change-me-strong-random-key", TEST_JWT_SECRET, False),  # shipped default
     ("CHANGE-ME-but-long-enough-0123456789", TEST_JWT_SECRET, False),
     ("a" * 23 + "Z", TEST_JWT_SECRET, False),                 # low variety

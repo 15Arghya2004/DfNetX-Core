@@ -487,8 +487,9 @@ cp .env.example .env
 
 ```bash
 mkdir -p secrets
-echo "your-strong-api-key-here"  > secrets/dfnetx_api_key.txt
-echo "your-jwt-secret-32chars+"  > secrets/jwt_secret_key.txt
+# dfnetx-core refuses to start with placeholder or short secrets
+python -c "import secrets; print(secrets.token_urlsafe(32))" > secrets/dfnetx_api_key.txt
+python -c "import secrets; print(secrets.token_urlsafe(48))" > secrets/jwt_secret_key.txt
 echo "rootpassword"              > secrets/db_root_password.txt
 echo "dvwapassword"              > secrets/db_password.txt
 echo "wazuh-api-password"       > secrets/wazuh_api_password.txt

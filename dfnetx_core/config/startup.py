@@ -74,6 +74,8 @@ KNOWN_WEAK_SECRETS = {
     "dfnetx",
     "your-api-key",
     "your-secret-key",
+    "your-strong-api-key-here",   # README secrets/ example
+    "your-jwt-secret-32chars+",   # README secrets/ example
 }
 
 _GENERATE_HINT = "Generate one with: python -c \"import secrets; print(secrets.token_urlsafe(32))\""
