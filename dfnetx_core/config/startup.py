@@ -16,7 +16,7 @@ REQUIRED_DEPENDENCIES = {
     "pydantic_settings": "pydantic-settings",
     "yaml": "pyyaml",
     "jsonschema": "jsonschema",
-    "jose": "python-jose[cryptography]",
+    "jwt": "PyJWT",
     "passlib": "passlib[bcrypt]",
     "multipart": "python-multipart",
     "aiofiles": "aiofiles",

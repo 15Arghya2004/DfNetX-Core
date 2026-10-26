@@ -263,6 +263,25 @@ async def create_maintenance_window(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
+@router.delete(
+    "/maintenance/{window_id}",
+    response_model=SuppressionDeleteResponse,
+    summary="Delete a maintenance window",
+    description="Deactivates a maintenance window so alerts are no longer suppressed by it. Requires admin role."
+)
+async def delete_maintenance_window(
+    window_id: str,
+    user:      dict              = Depends(require_admin),
+    engine:    SuppressionEngine = Depends(get_suppression_engine)
+):
+    if not engine.remove_maintenance_window(window_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Maintenance window not found or already inactive"
+        )
+    return {"status": "success", "message": f"Maintenance window {window_id} deleted."}
+
+
 @router.get(
     "/maintenance",
     response_model=List[MaintenanceWindowModel],

@@ -1098,6 +1098,9 @@ async function initDashboard() {
     await fetchTopAttackers();
     await fetchForecasts();
     await fetchInitialHomeAlerts();
+    // Home "Incidents" KPI is populated by fetchCorrelations(); previously it only ran when the
+    // Incidents view was opened, so the KPI showed 0 on the landing page.
+    await fetchCorrelations();
 
     connectWebSocket();
 
@@ -1105,6 +1108,7 @@ async function initDashboard() {
         fetchMetrics();
         fetchTopAttackers();
         fetchForecasts();
+        fetchCorrelations();
 
         const activeView = document.querySelector('.view-section.active');
         if (activeView && activeView.id !== 'view-home') {

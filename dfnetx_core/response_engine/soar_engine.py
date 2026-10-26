@@ -15,6 +15,8 @@ import os
 import json
 import uuid
 from datetime import datetime, timezone
+
+import requests
 from abc import ABC, abstractmethod
 
 logger = logging.getLogger("dfnetx.soar")
@@ -31,6 +33,10 @@ class BaseSOARProvider(ABC):
         pass
 
 
+# Actions with no enforcement connector implemented: recorded with simulation_mode=1.
+SIMULATED_ACTIONS = {"block_ip", "disable_account", "isolate_host", "create_ticket", "trigger_webhook"}
+
+
 class SOAREngine(BaseSOARProvider):
     def __init__(self, num_workers: int = 4):
         from dfnetx_core.config.settings import get_settings
@@ -39,6 +45,8 @@ class SOAREngine(BaseSOARProvider):
         self._init_db()
 
         self.playbook_queue = queue.Queue()
+        self._dedup_lock = threading.Lock()
+        self._executed_keys = set()
         self.workers = []
         self.running = True
         
@@ -159,13 +167,17 @@ class SOAREngine(BaseSOARProvider):
         else:
             logger.info(f"[SOAR] Executing {action_type} against {target}")
             status = "success"
-            
+            # Honest execution mode: only actions that actually reach an external system are "live".
+            # block_ip / disable_account / isolate_host / create_ticket / trigger_webhook have no
+            # enforcement connector implemented yet, so they are recorded as simulated.
+            simulated = action_type in SIMULATED_ACTIONS
+
             # Execute actual task trigger
             try:
                 if action_type == "block_ip":
                     self._action_block_ip(target)
                 elif action_type == "notify_soc":
-                    self._action_notify_soc(payload)
+                    simulated = not self._action_notify_soc(payload)
                 elif action_type == "disable_account":
                     self._action_disable_account(target)
                 elif action_type == "create_incident":
@@ -180,7 +192,9 @@ class SOAREngine(BaseSOARProvider):
                 logger.error("[SOAR] Action execution failed: %s", e)
                 status = "failed"
 
-        self._log_action(action_id, incident_id, action_type, target, status, False, payload)
+        if action_type not in valid_actions:
+            simulated = True
+        self._log_action(action_id, incident_id, action_type, target, status, simulated, payload)
 
         return {
             "action_id": action_id,
@@ -188,7 +202,7 @@ class SOAREngine(BaseSOARProvider):
             "action": action_type,
             "target": target,
             "status": status,
-            "simulation": False,
+            "simulation": simulated,
             "timestamp": datetime.now(timezone.utc).isoformat()
         }
 
@@ -207,17 +221,55 @@ class SOAREngine(BaseSOARProvider):
             except Exception as e:
                 logger.error(f"[SOAR-Worker-{worker_id}] Unexpected error: {e}")
 
+    def _already_executed(self, incident_id, action_type: str, target) -> bool:
+        """Idempotency guard for automated playbooks.
+
+        The correlation engine re-publishes an incident each time its alert count grows, so the
+        same (incident, action, target) can be requested many times. Automated responses must run
+        at most once per incident. Manual analyst actions (execute_action via API) are not guarded.
+        """
+        if not incident_id:
+            return False
+        key = (incident_id, action_type, target)
+        with self._dedup_lock:
+            if key in self._executed_keys:
+                return True
+            try:
+                conn = self._connect()
+                try:
+                    row = conn.execute(
+                        "SELECT 1 FROM soar_actions WHERE incident_id=? AND action_type=? AND target IS ? LIMIT 1",
+                        (incident_id, action_type, target),
+                    ).fetchone()
+                finally:
+                    conn.close()
+            except Exception as exc:
+                logger.warning("[SOAR] Idempotency lookup failed: %s", exc)
+                row = None
+            # reserve the key before releasing the lock so concurrent workers cannot both run it
+            if len(self._executed_keys) > 100_000:  # bound memory; the DB lookup remains authoritative
+                self._executed_keys.clear()
+            self._executed_keys.add(key)
+            return row is not None
+
     def _execute_playbook(self, playbook_name: str, context: dict):
         logger.info(f"[SOAR] Executing playbook '{playbook_name}'...")
-        
+        incident_id = context.get("chain_id")
+
         if playbook_name == "block_attacker":
-            self.execute_action("block_ip", context.get("source_ip"), incident_id=context.get("chain_id"))
+            action, target, payload = "block_ip", context.get("source_ip"), None
         elif playbook_name == "notify_soc":
-            self.execute_action("notify_soc", "soc-channel", incident_id=context.get("chain_id"), payload=context)
+            action, target, payload = "notify_soc", "soc-channel", context
         elif playbook_name == "disable_account":
-            self.execute_action("disable_account", context.get("username"), incident_id=context.get("chain_id"))
+            action, target, payload = "disable_account", context.get("username"), None
         else:
             logger.warning(f"[SOAR] Unknown playbook: {playbook_name}")
+            return
+
+        if self._already_executed(incident_id, action, target):
+            logger.debug("[SOAR] Skipping duplicate %s on %s for incident %s", action, target, incident_id)
+            return
+        self.execute_action(action, target, incident_id=incident_id, payload=payload)
 
     # ── Real Actions ─────────────────────────────────────────────────────────
 
@@ -226,16 +278,19 @@ class SOAREngine(BaseSOARProvider):
             return
         logger.info(f"[SOAR] Triggering Wazuh Active Response to block IP: {ip}")
 
-    def _action_notify_soc(self, context: dict):
+    def _action_notify_soc(self, context: dict) -> bool:
+        """Send the SOC notification. Returns True if it was really delivered (live),
+        False if no webhook is configured (simulated). Raises on delivery failure."""
         webhook = os.getenv("SLACK_WEBHOOK_URL")
-        if webhook:
-            try:
-                msg = {
-                    "text": f"🚨 *New Incident Detected*\n*Severity*: {context.get('severity')}\n*Attacker IP*: {context.get('source_ip')}\n*Risk*: {context.get('risk_score')}"
-                }
-                requests.post(webhook, json=msg, timeout=5)
-            except Exception as e:
-                logger.error(f"[SOAR] Notification failed: {e}")
+        if not webhook:
+            return False
+        msg = {
+            "text": f"🚨 *New Incident Detected*\n*Severity*: {context.get('severity')}\n*Attacker IP*: {context.get('source_ip')}\n*Risk*: {context.get('risk_score')}"
+        }
+        resp = requests.post(webhook, json=msg, timeout=5)
+        if getattr(resp, "status_code", 200) >= 400:
+            raise RuntimeError(f"SOC webhook returned HTTP {resp.status_code}")
+        return True
 
     def _action_disable_account(self, username: str):
         if not username:
@@ -275,10 +330,13 @@ class SOAREngine(BaseSOARProvider):
         logger.info("[SOAR] Shutdown complete.")
 
 
-# Module singleton
+# Module singleton (thread-safe: several subsystems request it concurrently at startup)
 _instance = None
+_instance_lock = threading.Lock()
 def get_soar_engine() -> SOAREngine:
     global _instance
     if _instance is None:
-        _instance = SOAREngine()
+        with _instance_lock:
+            if _instance is None:
+                _instance = SOAREngine()
     return _instance

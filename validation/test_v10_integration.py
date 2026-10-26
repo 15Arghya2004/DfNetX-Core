@@ -69,6 +69,7 @@ def test_report_builder_output(report):
         print(f"  {status}: {check}")
     
     print(f"\nResult: {passed}/{total} checks passed")
+    assert passed == total, f"failed checks: {[k for k, v in checks.items() if not v]}"
     return passed == total, report
 
 
@@ -112,6 +113,7 @@ def test_generic_origin_lineage(report):
         print(f"  {status}: {check}")
     
     print(f"\nResult: {passed}/{total} checks passed")
+    assert passed == total, f"failed checks: {[k for k, v in checks.items() if not v]}"
     return passed == total
 
 
@@ -142,6 +144,7 @@ def test_prediction_intelligence_enrichment(report):
         print(f"  {status}: {check}")
     
     print(f"\nResult: {passed}/{total} checks passed")
+    assert passed == total, f"failed checks: {[k for k, v in checks.items() if not v]}"
     return passed == total
 
 
@@ -176,12 +179,13 @@ def test_narrative_generation(report):
             print(f"  {status}: {check}")
         
         print(f"\nResult: {passed}/{total} checks passed")
+        assert passed == total, f"failed checks: {[k for k, v in checks.items() if not v]}"
         return passed == total, narrative
     except Exception as e:
         print(f"  ✗ FAIL: Narrative generation error: {e}")
         import traceback
         traceback.print_exc()
-        return False, None
+        raise
 
 
 def test_json_export(report):
@@ -228,10 +232,11 @@ def test_json_export(report):
             print(f"  {status}: {check}")
         
         print(f"\nResult: {passed}/{total} checks passed")
+        assert passed == total, f"failed checks: {[k for k, v in checks.items() if not v]}"
         return passed == total
     except Exception as e:
         print(f"  ✗ FAIL: JSON export error: {e}")
-        return False
+        raise
 
 
 def main():
