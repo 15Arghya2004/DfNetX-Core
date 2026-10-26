@@ -1044,44 +1044,8 @@ class EventStore:
 
     # ── Read: Search ───────────────────────────────────────────────────────────
 
-    def search_events(self, query: str = None, limit: int = 100) -> List[dict]:
-        try:
-            conn = self._connect()
-            try:
-                if query:
-                    rows = conn.execute(
-                        """
-                        SELECT * FROM raw_events
-                        WHERE payload LIKE ?
-                        ORDER BY id DESC
-                        LIMIT ?
-                        """,
-                        (f"%{query}%", limit)
-                    ).fetchall()
-                else:
-                    rows = conn.execute(
-                        """
-                        SELECT * FROM raw_events
-                        ORDER BY id DESC
-                        LIMIT ?
-                        """,
-                        (limit,)
-                    ).fetchall()
-
-                result = []
-                for r in rows:
-                    d = dict(r)
-                    try:
-                        d["payload"] = json.loads(d["payload"])
-                    except Exception:
-                        pass
-                    result.append(d)
-                return result
-            finally:
-                conn.close()
-        except Exception as e:
-            logger.error("[EventStore] search_events failed: %s", e)
-            return []
+    # search_events: see the compatibility implementation further below (the earlier
+    # duplicate definition here was shadowed and never executed).
 
     # ── Read: MITRE Heatmap ────────────────────────────────────────────────────
 
