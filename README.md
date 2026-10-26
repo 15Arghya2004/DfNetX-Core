@@ -487,8 +487,9 @@ cp .env.example .env
 
 ```bash
 mkdir -p secrets
-echo "your-strong-api-key-here"  > secrets/dfnetx_api_key.txt
-echo "your-jwt-secret-32chars+"  > secrets/jwt_secret_key.txt
+# dfnetx-core refuses to start with placeholder or short secrets
+python -c "import secrets; print(secrets.token_urlsafe(32))" > secrets/dfnetx_api_key.txt
+python -c "import secrets; print(secrets.token_urlsafe(48))" > secrets/jwt_secret_key.txt
 echo "rootpassword"              > secrets/db_root_password.txt
 echo "dvwapassword"              > secrets/db_password.txt
 echo "wazuh-api-password"       > secrets/wazuh_api_password.txt
@@ -499,6 +500,11 @@ echo "wazuh-api-password"       > secrets/wazuh_api_password.txt
 ```bash
 docker compose up -d
 ```
+
+The `dfnetx-core` image runs as the unprivileged user `dfnetx` (UID/GID 10001). Two consequences for existing setups:
+
+- A `dfnetx-data` volume created by an older, root-run image keeps root ownership. Fix it once with `docker compose run --rm --user root dfnetx-core chown -R 10001:10001 /data`.
+- `docker-compose.yml` bind-mounts `./dfnetx_core` for development, and the threat-engine SQLite stores are still created inside that tree. On Linux hosts, make these directories writable for UID 10001 (for example `sudo chown 10001:10001 dfnetx_core/threat_engine/{profiles,campaign_memory,context} dfnetx_core/prediction_engine/storage dfnetx_core/investigation_engine/storage`) or remove the source bind mounts. Otherwise startup fails with `sqlite3.OperationalError: unable to open database file`.
 
 All 8 containers start. Allow approximately 60 seconds for Wazuh to initialise.
 
@@ -511,7 +517,7 @@ Navigate to **http://localhost** — the SOC dashboard displays live event feeds
 ```bash
 curl http://localhost:8000/ready
 curl -H "X-API-Key: your-api-key" http://localhost:8000/api/v1/dashboard/alerts
-# Interactive API documentation at http://localhost:8000/docs
+# Interactive API documentation at http://localhost:8000/docs (only when DFNETX_ENABLE_DOCS=true)
 ```
 
 ---
@@ -526,10 +532,12 @@ source .venv/bin/activate
 
 pip install -r requirements.txt
 
-export DFNETX_API_KEY="dev-key"
-export JWT_SECRET_KEY="dev-secret-32-chars-minimum!!"
+# Startup refuses placeholder or short secrets while auth is enabled
+# (API key >= 24 chars, JWT secret >= 32 chars). Generate random ones:
+export DFNETX_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export JWT_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
 export DATA_DIR="./data"
-export DFNETX_AUTH_ENABLED="false"
+# DFNETX_AUTH_ENABLED=false turns off ALL authentication (logged as a security warning).
 
 uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
@@ -551,9 +559,13 @@ Copy `.env.example` to `.env`. Key variables:
 
 | Variable | Required | Description |
 |---|---|---|
-| `DFNETX_API_KEY` | Yes | Master API key for collector and external authentication |
-| `JWT_SECRET_KEY` | Yes | JWT HS256 signing secret (minimum 32 characters) |
+| `DFNETX_API_KEY` | Yes | Master API key for collector and external authentication (minimum 24 characters; known placeholders are rejected at startup) |
+| `JWT_SECRET_KEY` | Yes | JWT HS256 signing secret (minimum 32 characters; known placeholders are rejected at startup) |
 | `DFNETX_AUTH_ENABLED` | No | Global authentication enforcement toggle (default: `true`) |
+| `DFNETX_ENABLE_DOCS` | No | Serve `/docs`, `/redoc` and `/openapi.json` (default: `false`; enable only for local development) |
+| `DFNETX_WS_ALLOWED_ORIGINS` | No | Comma-separated extra browser origins allowed to open `/ws/live` (same-origin is always allowed) |
+
+Every `/api/v1/*` route requires an `X-API-Key` header or a `Bearer` JWT. Only `/ready`, `/api/v1/admin/health`, `/api/v1/admin/ready`, `/api/v1/admin/auth/token` (which checks the key itself) and the static dashboard are public. Rule and connector changes require the `admin` role; incident and investigation actions require `soc_analyst` or higher.
 
 ### AI Integration
 
@@ -694,7 +706,9 @@ Server pushes every 2 seconds:
 }
 ```
 
-Interactive API documentation is available at `http://localhost:8000/docs` when running.
+The WebSocket requires the same credentials as the REST API (the dashboard passes its JWT as `?token=`; other clients may send `X-API-Key` or `Authorization: Bearer`) and rejects browser origins that are neither same-origin nor listed in `DFNETX_WS_ALLOWED_ORIGINS`.
+
+Interactive API documentation is available at `http://localhost:8000/docs` when the server runs with `DFNETX_ENABLE_DOCS=true`. It is disabled by default.
 
 ---
 

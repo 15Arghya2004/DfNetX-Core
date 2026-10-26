@@ -1,14 +1,19 @@
 """
 validation/test_dfnetx_v7.py
 DfNetX V7 ÔÇö Full Validation Suite
-Runs against the live FastAPI app on http://localhost:8000
+Runs against the live FastAPI app (default http://localhost:8000, override with DFNETX_TEST_BASE_URL)
 Tests all 10 planned validation cases.
 """
+import os
 import time
 import sys
 import requests
 
-BASE_URL = "http://localhost:8000/api/v1"
+# Target server and credentials are configurable so the suite can run against
+# any instance: DFNETX_TEST_BASE_URL (server root) and DFNETX_TEST_API_KEY.
+SERVER_URL = os.getenv("DFNETX_TEST_BASE_URL", "http://localhost:8000").rstrip("/")
+BASE_URL = f"{SERVER_URL}/api/v1"
+TEST_API_KEY = os.getenv("DFNETX_TEST_API_KEY", "testkey")
 
 # Monkeypatch requests to automatically include X-API-Key auth header for DfNetX V10 compliance
 _orig_get = requests.get
@@ -17,19 +22,19 @@ _orig_delete = requests.delete
 
 def auth_get(*args, **kwargs):
     headers = kwargs.get("headers", {}) or {}
-    headers["X-API-Key"] = "testkey"
+    headers["X-API-Key"] = TEST_API_KEY
     kwargs["headers"] = headers
     return _orig_get(*args, **kwargs)
 
 def auth_post(*args, **kwargs):
     headers = kwargs.get("headers", {}) or {}
-    headers["X-API-Key"] = "testkey"
+    headers["X-API-Key"] = TEST_API_KEY
     kwargs["headers"] = headers
     return _orig_post(*args, **kwargs)
 
 def auth_delete(*args, **kwargs):
     headers = kwargs.get("headers", {}) or {}
-    headers["X-API-Key"] = "testkey"
+    headers["X-API-Key"] = TEST_API_KEY
     kwargs["headers"] = headers
     return _orig_delete(*args, **kwargs)
 
@@ -107,24 +112,35 @@ def test_connectors_registered():
 
 # ÔöÇÔöÇ Test 6: Rule CRUD ÔÇö create / retrieve / delete ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
 def test_rule_crud():
+    # The API now enforces the RDF schema (UUIDv4 rule_id and all required fields);
+    # the previous payload was an invalid rule that the engine silently excluded.
+    rule_id = "7e57a11d-0000-4000-8000-000000000007"
     rule_payload = {
         "rule": {
+            "rule_id": rule_id,
             "rule_name": "V7 Validation Test Rule",
-            "metadata": {"id": "v7-validation-rule-001", "version": "1.0"},
-            "conditions": [],
-            "actions": []
+            "description": "Rule CRUD validation",
+            "category": "Validation",
+            "severity": "low",
+            "confidence": 50,
+            "base_risk_score": 10,
+            "version": "1",
+            "mitre_mapping": [],
+            "conditions": {"all": [{"field": "event_type", "operator": "equals", "value": "v7_validation_never_matches"}]},
+            "recommended_actions": []
         }
     }
+    requests.delete(f"{BASE_URL}/rules/{rule_id}", timeout=10)  # clean leftovers from an aborted run
     # Create
     resp = requests.post(f"{BASE_URL}/rules/", json=rule_payload, timeout=10)
     assert resp.status_code == 200, f"Create failed: {resp.status_code}: {resp.text}"
 
     # Retrieve
-    resp = requests.get(f"{BASE_URL}/rules/v7-validation-rule-001", timeout=10)
+    resp = requests.get(f"{BASE_URL}/rules/{rule_id}", timeout=10)
     assert resp.status_code == 200, f"Get failed: {resp.status_code}: {resp.text}"
 
     # Delete
-    resp = requests.delete(f"{BASE_URL}/rules/v7-validation-rule-001", timeout=10)
+    resp = requests.delete(f"{BASE_URL}/rules/{rule_id}", timeout=10)
     assert resp.status_code == 200, f"Delete failed: {resp.status_code}: {resp.text}"
 
 # ÔöÇÔöÇ Test 7: Event Propagation ÔÇö ingest ÔåÆ get incidents list ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ

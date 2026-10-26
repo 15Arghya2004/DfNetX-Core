@@ -21,7 +21,7 @@ async def list_connectors(request: Request):
     return registry.get_all_connectors()
 
 @router.post("/{connector_name}/enable", response_model=ConnectorActionResponse, summary="Enable a connector")
-async def enable_connector(request: Request, connector_name: str):
+async def enable_connector(request: Request, connector_name: str, _user: dict = Depends(require_admin)):
     registry = getattr(request.app.state.engines, "connector_registry", None)
     if not registry:
         raise HTTPException(status_code=503, detail="Connector Registry offline")
@@ -30,7 +30,7 @@ async def enable_connector(request: Request, connector_name: str):
     return {"status": "success", "message": f"Connector {connector_name} enabled."}
 
 @router.post("/{connector_name}/disable", response_model=ConnectorActionResponse, summary="Disable a connector")
-async def disable_connector(request: Request, connector_name: str):
+async def disable_connector(request: Request, connector_name: str, _user: dict = Depends(require_admin)):
     registry = getattr(request.app.state.engines, "connector_registry", None)
     if not registry:
         raise HTTPException(status_code=503, detail="Connector Registry offline")
@@ -39,7 +39,7 @@ async def disable_connector(request: Request, connector_name: str):
     return {"status": "success", "message": f"Connector {connector_name} disabled."}
 
 @router.post("/enrich/{ip}", response_model=Dict[str, Any], summary="Enrich an IP address")
-async def enrich_ip(request: Request, ip: str):
+async def enrich_ip(request: Request, ip: str, _user: dict = Depends(require_soc_analyst)):
     registry = getattr(request.app.state.engines, "connector_registry", None)
     if not registry:
         raise HTTPException(status_code=503, detail="Connector Registry offline")

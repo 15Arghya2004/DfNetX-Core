@@ -79,16 +79,23 @@ class InvestigationStudioEngine:
         if not report:
             return None
         import os
-        output_path = os.path.join(self.exports_dir, f"{incident_id}.json")
+        from dfnetx_core.security.paths import safe_child_path
+        output_path = safe_child_path(self.exports_dir, f"{incident_id}.json")
         return self.json_exporter.export(report, output_path)
 
+    # report_type ends up in the export file name, so only known values are accepted.
+    PDF_REPORT_TYPES = ("technical", "executive")
+
     def export_pdf(self, incident_id: str, report_type: str = "technical") -> str:
+        if report_type not in self.PDF_REPORT_TYPES:
+            raise ValueError(f"Unsupported report_type; expected one of {', '.join(self.PDF_REPORT_TYPES)}")
         report = self.get_incident(incident_id)
         if not report:
             return None
         import os
+        from dfnetx_core.security.paths import safe_child_path
         filename = f"{incident_id}_{report_type}.pdf" if report_type != "technical" else f"{incident_id}.pdf"
-        output_path = os.path.join(self.exports_dir, filename)
+        output_path = safe_child_path(self.exports_dir, filename)
         report_data = report.get("report_data") or report
         return self.pdf_exporter.export(report_data, output_path, report_type=report_type)
 

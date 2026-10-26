@@ -10,9 +10,9 @@ import json, time, uuid, random, hashlib, string, sys, os
 import requests
 from datetime import datetime, timezone, timedelta
 
-BASE = "http://localhost:8000"
+BASE = os.getenv("DFNETX_TEST_BASE_URL", "http://localhost:8000").rstrip("/")
 API  = f"{BASE}/api/v1"
-API_KEY = "testkey"
+API_KEY = os.getenv("DFNETX_TEST_API_KEY", "testkey")
 JWT = None
 
 # ═════════════════════════════════════════════════════════════════════════════

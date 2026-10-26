@@ -112,7 +112,8 @@ class InvestigationIncidentModel(BaseModel):
     "/generate/{source_ip}",
     response_model=InvestigationTriggerResponse,
     summary="Trigger an investigation for a source IP",
-    description="Queues an investigation case for the specified attacker IP. Returns immediately; processing is asynchronous."
+    description="Queues an investigation case for the specified attacker IP. Returns immediately; processing is asynchronous.",
+    dependencies=[Depends(require_soc_analyst)],
 )
 async def generate_investigation(request: Request, source_ip: str, severity: str = "high"):
     invest_engine = getattr(request.app.state.engines, "investigation", None)

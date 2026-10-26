@@ -3,14 +3,30 @@ dfnetx_core/rule_define_studio/studio.py
 Rule CRUD operations for the Rule Define Studio.
 """
 import os
+import re
 import json
 import uuid
 import logging
 from datetime import datetime, timezone
 from dfnetx_core.config.settings import get_settings
 from dfnetx_core.threat_engine.rdf_runtime.rdf_validator import RDFValidator
+from dfnetx_core.security.paths import safe_child_path
 
 logger = logging.getLogger("dfnetx.rule_studio")
+
+# Rule ids become file names, so they are restricted to a safe charset with no
+# path separators and no leading dot (no "..", no hidden files).
+RULE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$")
+
+
+def validate_rule_id(rule_id) -> str:
+    """Return rule_id if it is safe to use as a file name, else raise ValueError."""
+    if not isinstance(rule_id, str) or not RULE_ID_PATTERN.fullmatch(rule_id):
+        raise ValueError(
+            "Invalid rule id: use 1-64 characters from [A-Za-z0-9._-], not starting with '.'"
+        )
+    return rule_id
+
 
 class RuleStudio:
     def __init__(self):
@@ -21,37 +37,67 @@ class RuleStudio:
         self.validator = RDFValidator()
 
     def _get_rule_path(self, rule_id: str) -> str:
-        return os.path.join(self.rules_dir, f"{rule_id}.json")
+        validate_rule_id(rule_id)
+        return safe_child_path(self.rules_dir, f"{rule_id}.json")
 
     def validate_rule(self, rule_dict: dict) -> list:
         """Return list of validation errors, or empty list if valid."""
+        if not isinstance(rule_dict, dict):
+            return ["Rule must be a JSON object"]
         try:
-            result = self.validator.validate_dict(rule_dict)
-            # validate_dict returns True if valid, or raises/returns errors
-            if result is True or result is None:
-                return []
-            if isinstance(result, list):
-                return result
-            return []
+            # RDFValidator.validate_dict returns a (ok, error_message) tuple.
+            ok, err = self.validator.validate_dict(rule_dict)
         except Exception as e:
             return [str(e)]
+        if ok:
+            return []
+        return [err or "Rule failed schema validation"]
+
+    @staticmethod
+    def _version_str(value, default: str = "1") -> str:
+        if value is None or value == "":
+            return default
+        return str(value)
+
+    def _prepare(self, rule_dict: dict, rule_id: str, timestamp_field: str, version: str) -> dict:
+        """Stamp id/timestamp/version in the rule's own format (metadata-based or flat)."""
+        now = datetime.now(timezone.utc).isoformat()
+        metadata = rule_dict.get("metadata")
+        if isinstance(metadata, dict):
+            metadata["id"] = rule_id
+            metadata[timestamp_field] = now
+            metadata["version"] = version
+        else:
+            rule_dict["rule_id"] = rule_id
+            rule_dict[timestamp_field] = now
+            rule_dict["version"] = version
+        return rule_dict
 
     def create_rule(self, rule_dict: dict) -> dict:
+        if not isinstance(rule_dict, dict):
+            raise ValueError("Rule must be a JSON object")
+        metadata = rule_dict.get("metadata")
+        if metadata is not None and not isinstance(metadata, dict):
+            raise ValueError("Rule metadata must be a JSON object")
+
+        if isinstance(metadata, dict):
+            rule_id = metadata.get("id")
+            version = self._version_str(metadata.get("version"))
+        else:
+            rule_id = rule_dict.get("rule_id")
+            version = self._version_str(rule_dict.get("version"))
+        if not rule_id:
+            # The RDF schema requires rule_id to be a UUIDv4.
+            rule_id = str(uuid.uuid4())
+        validate_rule_id(rule_id)
+
+        self._prepare(rule_dict, rule_id, "created_at", version)
+
+        # Validate the document exactly as it will be persisted and loaded.
         errors = self.validate_rule(rule_dict)
         if errors:
             raise ValueError(f"Rule validation failed: {errors}")
 
-        metadata = rule_dict.get("metadata", {})
-        rule_id = metadata.get("id")
-        if not rule_id:
-            rule_id = f"custom-rule-{uuid.uuid4().hex[:8]}"
-            if "metadata" not in rule_dict:
-                rule_dict["metadata"] = {}
-            rule_dict["metadata"]["id"] = rule_id
-
-        rule_dict["metadata"]["created_at"] = datetime.now(timezone.utc).isoformat()
-        rule_dict["metadata"]["version"] = rule_dict["metadata"].get("version", 1)
-        
         path = self._get_rule_path(rule_id)
         if os.path.exists(path):
             raise ValueError(f"Rule {rule_id} already exists. Use update.")
@@ -66,25 +112,29 @@ class RuleStudio:
         path = self._get_rule_path(rule_id)
         if not os.path.exists(path):
             raise ValueError(f"Rule {rule_id} not found.")
+        if not isinstance(rule_dict, dict):
+            raise ValueError("Rule must be a JSON object")
+        if "metadata" in rule_dict and not isinstance(rule_dict["metadata"], dict):
+            raise ValueError("Rule metadata must be a JSON object")
+
+        with open(path, "r") as f:
+            old_rule = json.load(f)
+        old_meta = old_rule.get("metadata") if isinstance(old_rule.get("metadata"), dict) else {}
+        try:
+            old_version = int(float(old_meta.get("version", old_rule.get("version", 1))))
+        except (TypeError, ValueError):
+            old_version = 1
+
+        self._prepare(rule_dict, rule_id, "updated_at", str(old_version + 1))
 
         errors = self.validate_rule(rule_dict)
         if errors:
             raise ValueError(f"Rule validation failed: {errors}")
 
-        if "metadata" not in rule_dict:
-            rule_dict["metadata"] = {}
-        rule_dict["metadata"]["id"] = rule_id
-        rule_dict["metadata"]["updated_at"] = datetime.now(timezone.utc).isoformat()
-        
-        with open(path, "r") as f:
-            old_rule = json.load(f)
-            old_version = old_rule.get("metadata", {}).get("version", 1)
-            rule_dict["metadata"]["version"] = old_version + 1
-
         with open(path, "w") as f:
             json.dump(rule_dict, f, indent=4)
 
-        logger.info(f"Updated rule: {rule_id} (v{rule_dict['metadata']['version']})")
+        logger.info(f"Updated rule: {rule_id} (v{old_version + 1})")
         return rule_dict
 
     def get_rule(self, rule_id: str) -> dict:
@@ -108,7 +158,7 @@ class RuleStudio:
     def delete_rule(self, rule_id: str):
         path = self._get_rule_path(rule_id)
         if os.path.exists(path):
-            archive_path = os.path.join(self.archive_dir, f"{rule_id}.json")
+            archive_path = safe_child_path(self.archive_dir, f"{rule_id}.json")
             os.rename(path, archive_path)
             logger.info(f"Deleted (archived) rule: {rule_id}")
             return True
