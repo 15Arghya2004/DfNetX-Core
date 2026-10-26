@@ -19,6 +19,15 @@ Protocol:
 
   Client may send:
     { "action": "ping" }  → server replies with heartbeat
+
+Security:
+  The handshake is rejected (close code 1008, HTTP 403) unless
+    * the Origin header, when present, is same-origin with the Host header or
+      listed in DFNETX_WS_ALLOWED_ORIGINS, and
+    * the caller authenticates like the REST API: a JWT in the ``token`` query
+      parameter (what the dashboard sends) or ``Authorization: Bearer`` header,
+      or the API key in the ``X-API-Key`` header.
+  Authentication is skipped only when DFNETX_AUTH_ENABLED=false.
 """
 import asyncio
 import json
@@ -27,8 +36,14 @@ import time
 from datetime import datetime, timezone
 from typing import Set
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from typing import Optional
+from urllib.parse import urlsplit
 
+from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect, status
+from fastapi.security import HTTPAuthorizationCredentials
+
+from dfnetx_core.config.settings import get_settings
+from dfnetx_core.security.auth import get_current_user
 from dfnetx_core.storage.event_store import get_event_store
 
 logger = logging.getLogger("dfnetx.ws")
@@ -65,12 +80,49 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 
+def _origin_allowed(websocket: WebSocket) -> bool:
+    """Block cross-site WebSocket hijacking: browsers always send Origin."""
+    origin = websocket.headers.get("origin")
+    if not origin:
+        return True  # non-browser client; it still has to authenticate
+    origin = origin.strip().rstrip("/").lower()
+    if origin in get_settings().WS_ALLOWED_ORIGINS:
+        return True
+    host = (websocket.headers.get("host") or "").strip().lower()
+    return bool(host) and urlsplit(origin).netloc == host
+
+
+def _authenticate(websocket: WebSocket) -> Optional[dict]:
+    """Resolve the caller with the same rules as the REST API; None if rejected."""
+    api_key = websocket.headers.get("x-api-key")
+    bearer = None
+    token = websocket.query_params.get("token")
+    auth_header = websocket.headers.get("authorization", "")
+    if not token and auth_header.lower().startswith("bearer "):
+        token = auth_header[7:].strip()
+    if token:
+        bearer = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
+    try:
+        return get_current_user(api_key=api_key, bearer=bearer)
+    except HTTPException:
+        return None
+
+
 @router.websocket("/ws/live")
 async def websocket_live_feed(websocket: WebSocket):
     """
     Live event feed WebSocket.
     Pushes new events, alerts, and metrics every POLL_INTERVAL seconds.
     """
+    if not _origin_allowed(websocket):
+        logger.warning("[WS] Rejected connection from disallowed origin %r", websocket.headers.get("origin"))
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+    if _authenticate(websocket) is None:
+        logger.warning("[WS] Rejected unauthenticated connection")
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
     await manager.connect(websocket)
 
     try:

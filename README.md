@@ -555,6 +555,7 @@ Copy `.env.example` to `.env`. Key variables:
 | `JWT_SECRET_KEY` | Yes | JWT HS256 signing secret (minimum 32 characters) |
 | `DFNETX_AUTH_ENABLED` | No | Global authentication enforcement toggle (default: `true`) |
 | `DFNETX_ENABLE_DOCS` | No | Serve `/docs`, `/redoc` and `/openapi.json` (default: `false`; enable only for local development) |
+| `DFNETX_WS_ALLOWED_ORIGINS` | No | Comma-separated extra browser origins allowed to open `/ws/live` (same-origin is always allowed) |
 
 Every `/api/v1/*` route requires an `X-API-Key` header or a `Bearer` JWT. Only `/ready`, `/api/v1/admin/health`, `/api/v1/admin/ready`, `/api/v1/admin/auth/token` (which checks the key itself) and the static dashboard are public. Rule and connector changes require the `admin` role; incident and investigation actions require `soc_analyst` or higher.
 
@@ -696,6 +697,8 @@ Server pushes every 2 seconds:
   "timestamp": "ISO8601"
 }
 ```
+
+The WebSocket requires the same credentials as the REST API (the dashboard passes its JWT as `?token=`; other clients may send `X-API-Key` or `Authorization: Bearer`) and rejects browser origins that are neither same-origin nor listed in `DFNETX_WS_ALLOWED_ORIGINS`.
 
 Interactive API documentation is available at `http://localhost:8000/docs` when the server runs with `DFNETX_ENABLE_DOCS=true`. It is disabled by default.
 

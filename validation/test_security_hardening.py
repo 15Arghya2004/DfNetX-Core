@@ -305,3 +305,50 @@ def test_safe_child_path_confines_to_base(tmp_path):
     (tmp_path / "link.json").symlink_to("/etc/hostname")
     with pytest.raises(ValueError):
         safe_child_path(str(tmp_path), "link.json")
+
+
+# ── H3: WebSocket /ws/live requires a token and a trusted Origin ──────────────
+
+def _ws_rejected(client, url, headers=None):
+    from starlette.websockets import WebSocketDisconnect
+    try:
+        with client.websocket_connect(url, headers=headers or {}):
+            return False
+    except WebSocketDisconnect as exc:
+        assert exc.code == 1008
+        return True
+
+
+def _ws_accepted(client, url, headers=None):
+    with client.websocket_connect(url, headers=headers or {}):
+        return True
+
+
+def _bearer_token(role="read_only"):
+    return _jwt(role)["Authorization"].split(" ", 1)[1]
+
+
+def test_ws_rejects_missing_or_invalid_credentials(client):
+    assert _ws_rejected(client, "/ws/live")
+    assert _ws_rejected(client, "/ws/live?token=not-a-jwt")
+    assert _ws_rejected(client, "/ws/live", headers={"X-API-Key": "wrong-key"})
+
+
+def test_ws_accepts_jwt_query_token_and_api_key_header(client):
+    assert _ws_accepted(client, f"/ws/live?token={_bearer_token()}")
+    assert _ws_accepted(client, "/ws/live", headers={"X-API-Key": TEST_API_KEY})
+    assert _ws_accepted(client, "/ws/live", headers={"Authorization": f"Bearer {_bearer_token()}"})
+
+
+def test_ws_rejects_foreign_origin_even_with_valid_token(client):
+    url = f"/ws/live?token={_bearer_token()}"
+    assert _ws_rejected(client, url, headers={"Origin": "https://evil.example"})
+    assert _ws_rejected(client, url, headers={"Origin": "http://testserver.evil.example"})
+    assert _ws_accepted(client, url, headers={"Origin": "http://testserver"})
+
+
+def test_ws_origin_allowlist_setting(client, monkeypatch):
+    url = f"/ws/live?token={_bearer_token()}"
+    monkeypatch.setenv("DFNETX_WS_ALLOWED_ORIGINS", "https://soc.example.com, https://other.example")
+    assert _ws_accepted(client, url, headers={"Origin": "https://soc.example.com"})
+    assert _ws_rejected(client, url, headers={"Origin": "https://evil.example"})
