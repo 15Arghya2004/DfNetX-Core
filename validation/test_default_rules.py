@@ -6,6 +6,7 @@ single source of truth. ``data/rule-repository/`` is generated from it with
 ``python -m dfnetx_core.rule_define_studio.default_pack --export data/rule-repository``;
 the consistency tests below fail if the two diverge.
 """
+import copy
 import json
 import os
 from datetime import datetime, timedelta, timezone
@@ -30,7 +31,7 @@ def ts(sec):
 
 
 def rule(suffix):
-    return BY_SUFFIX[suffix]
+    return copy.deepcopy(BY_SUFFIX[suffix])   # matching caches compiled sets on the rule dict
 
 
 def executor():
@@ -89,7 +90,7 @@ def test_no_rule_relabels_generic_sensor_alerts():
     """alert / wazuh_alert may only be matched by the pass-through and signature-specific rules."""
     allowed = {"023", "025", "026", "029"}
     for r in DEFAULT_RULES:
-        blob = json.dumps(r["conditions"])
+        blob = json.dumps(r["conditions"], default=str)
         if '"alert"' in blob or '"wazuh_alert"' in blob:
             assert r["rule_id"][-3:] in allowed, r["rule_name"]
 

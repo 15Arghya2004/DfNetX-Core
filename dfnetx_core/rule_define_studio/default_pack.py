@@ -302,9 +302,18 @@ DEFAULT_RULES = [
 ]
 
 
+def _public(obj):
+    """Drop runtime keys (e.g. the matcher's cached ``_indexed_set``) before serialising."""
+    if isinstance(obj, dict):
+        return {k: _public(v) for k, v in obj.items() if not str(k).startswith("_")}
+    if isinstance(obj, list):
+        return [_public(v) for v in obj]
+    return obj
+
+
 def render_rule(rule: dict) -> str:
     """Canonical on-disk form of a default rule (used by ensure_default_pack and export)."""
-    return json.dumps(rule, indent=4) + "\n"
+    return json.dumps(_public(rule), indent=4) + "\n"
 
 
 def export_default_pack(rules_dir: str) -> List[str]:

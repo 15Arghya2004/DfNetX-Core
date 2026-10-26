@@ -135,6 +135,11 @@ class DfNetXThreatEngine:
 
         self.reload_rules()
 
+        # Rebuild threshold windows/cooldowns lost by the restart (disable with DFNETX_THRESHOLD_REPLAY=0)
+        self.warm_start_summary = None
+        if os.getenv("DFNETX_THRESHOLD_REPLAY", "1") != "0":
+            self.warm_start_threshold_state()
+
     def reload_rules(self):
         rules = self.loader.load_all_rules()
         self.registry.update_rules(rules)
@@ -142,6 +147,28 @@ class DfNetXThreatEngine:
         logger.info("[ThreatEngine] Loaded %d active rule definitions.", len(rules))
         if self.metrics_engine:
             self.metrics_engine.set_rules_loaded(len(rules))
+
+    def warm_start_threshold_state(self, event_source=None):
+        """Replay recently stored normalized events through the stateful rules (alerts muted)."""
+        from dfnetx_core.threat_engine.correlation import warm_start
+        try:
+            if event_source is None:
+                from dfnetx_core.storage.event_store import get_event_store
+                event_source = get_event_store()
+            summary = warm_start.replay_recent_events(
+                self.executor,
+                self.registry.get_all_rules(),
+                event_source,
+                max_events=int(os.getenv("DFNETX_THRESHOLD_REPLAY_MAX_EVENTS", warm_start.DEFAULT_MAX_EVENTS)),
+                time_budget_seconds=float(os.getenv("DFNETX_THRESHOLD_REPLAY_BUDGET_SECONDS",
+                                                    warm_start.DEFAULT_TIME_BUDGET_SECONDS)),
+            )
+        except Exception as e:  # never block boot on the warm start
+            logger.warning("[ThreatEngine] Threshold warm start skipped: %s", e)
+            return None
+        self.warm_start_summary = summary
+        logger.info("[ThreatEngine] Threshold warm start: %s", summary)
+        return summary
 
     def set_crisis_mode(self, enabled: bool, scope=None):
         self.crisis_controller.set_crisis_mode(enabled, scope)

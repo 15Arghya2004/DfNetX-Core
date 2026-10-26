@@ -18,7 +18,7 @@ import hashlib
 import logging
 import threading
 import functools
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional, List, Dict, Any
 
 logger = logging.getLogger("dfnetx.event_store")
@@ -1420,6 +1420,34 @@ class EventStore:
         except Exception as e:
             logger.error("[EventStore] store_normalized_event failed: %s", e)
             return False
+
+    def get_recent_normalized_events(self, since_seconds: float, limit: int = 100000) -> List[dict]:
+        """Normalized event payloads ingested within the last ``since_seconds``, oldest first.
+
+        Walks the table backwards by id (ingest order) and stops at the first row
+        older than the horizon, so only the tail is read. At most ``limit`` rows
+        (the newest ones) are returned. Used to rebuild threshold state on boot.
+        """
+        horizon = (datetime.now(timezone.utc) - timedelta(seconds=float(since_seconds))).strftime("%Y-%m-%d %H:%M:%S")
+        out = []
+        try:
+            conn = self._connect()
+            try:
+                cur = conn.execute("SELECT created_at, payload FROM normalized_events ORDER BY id DESC")
+                for row in cur:
+                    if len(out) >= limit or (row["created_at"] or "") < horizon:
+                        break
+                    try:
+                        out.append(json.loads(row["payload"]))
+                    except (TypeError, ValueError):
+                        continue
+            finally:
+                conn.close()
+        except Exception as e:
+            logger.error("[EventStore] get_recent_normalized_events failed: %s", e)
+            return []
+        out.reverse()
+        return out
 
     def has_normalized_event(self, event_id: str) -> bool:
         try:
