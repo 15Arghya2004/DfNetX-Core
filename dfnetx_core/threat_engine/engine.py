@@ -304,6 +304,9 @@ class DfNetXThreatEngine:
                     "correlation_id": alert.get("correlation_id") or alert.get("incident_id") or None,
                     "prediction_id": alert.get("prediction_id") or None,
                 })
+                # Stateful rules: why the threshold fired (metric, window, group key)
+                if matched_events and isinstance(matched_events[-1], dict) and matched_events[-1].get("_aggregation"):
+                    alert["_trace"]["aggregation"] = matched_events[-1]["_aggregation"]
 
                 # Check suppression
                 is_suppressed, reason = self.suppression_engine.should_suppress(alert)

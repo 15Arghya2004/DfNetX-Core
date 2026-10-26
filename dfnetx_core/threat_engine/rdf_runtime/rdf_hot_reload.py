@@ -7,7 +7,7 @@ class RDFHotReloader:
     def trigger_hot_reload(self):
         """
         Reloads rules from rule-repository directory, 
-        updates the RDFRegistry, and flushes states and JIT caches.
+        updates the RDFRegistry, and flushes sequence/context caches.
         """
         print("[HotReload] Initiating rules hot swap...")
         try:
@@ -20,8 +20,9 @@ class RDFHotReloader:
             # Update Cache rule catalog
             self.cache.load_rules(new_rules)
             
-            # Flush existing correlation buffers to prevent state contamination
-            self.cache.clear_correlation_states()
+            # load_rules() above already reset threshold state for changed/removed
+            # rules; unchanged stateful rules keep their partial windows and cooldowns.
+            self.cache.clear_correlation_states(keep_threshold_state=True)
             
             print(f"[HotReload] Hot reload successful. {len(new_rules)} rules re-compiled and swapped.")
             return True

@@ -61,6 +61,11 @@ class RDFExecutor:
         Routes to stateful correlation engines if rule mode is 'correlation'.
         """
         mode = rule.get("mode") or rule.get("detection", {}).get("mode", "single_event")
+        # A rule that declares thresholds is stateful even when "mode" is omitted;
+        # before, its thresholds were silently ignored (root cause of finding C2).
+        has_threshold = bool(rule.get("thresholds") or (rule.get("correlation") or {}).get("threshold"))
+        if has_threshold and mode == "single_event":
+            mode = "correlation"
 
         # Single event match
         if mode in ["single_event", "behavioral"]:
@@ -75,18 +80,30 @@ class RDFExecutor:
                 return False, []
 
             detection = rule.get("detection", {}) or rule
-            corr = detection.get("correlation", {}) or rule.get("correlation", {})
-            group_by = corr.get("group_by", [])
-            
+            corr = detection.get("correlation", {}) or rule.get("correlation", {}) or {}
+            group_by = (rule.get("thresholds") or {}).get("group_by") or corr.get("group_by", [])
+
             # Resolve grouping session keys
             key_parts = []
+            missing = 0
             for field in group_by:
                 val = self.matcher.get_field_value(event, field)
-                key_parts.append(str(val or "unknown"))
-            session_key = "|".join(key_parts)
+                if val is None or val == "":
+                    missing += 1
+                    key_parts.append("unknown")
+                else:
+                    key_parts.append(str(val))
+            # If every group_by field is missing, do not pool the event into one shared
+            # "unknown" bucket: that aggregates unrelated entities (false positives) and
+            # lets one entity's cooldown mask another's (false negatives).
+            if group_by and missing == len(group_by):
+                if self.threshold_engine is not None and hasattr(self.threshold_engine, "record_skip"):
+                    self.threshold_engine.record_skip()
+                return False, []
+            session_key = "|".join(key_parts) if group_by else "*"
 
             # Route to threshold engine
-            if "thresholds" in rule or "threshold" in corr:
+            if has_threshold:
                 if self.threshold_engine:
                     triggered, matched_events = self.threshold_engine.process_event(event, rule, self.matcher, session_key)
                     if triggered:
@@ -102,4 +119,3 @@ class RDFExecutor:
                 return False, []
 
         return False, []
-

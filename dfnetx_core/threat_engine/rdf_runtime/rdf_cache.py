@@ -53,16 +53,28 @@ class RDFRuleCache:
         self.rules_cache = {}
         self.behavioral_rules = []
 
-        # Cache for threat correlation session states (Threshold and Sequence engines)
-        self.threshold_state_cache = LRUTTLCache(capacity=10000, ttl_seconds=300)
+        # Threshold (windowed aggregation) state lives in ThresholdEngine's bounded
+        # ThresholdStateStore; the engine registers itself here so rule loads can
+        # reset the state of changed rules only.
+        self.threshold_engine = None
+        # Cache for sequence-correlation session states
         self.sequence_state_cache = LRUTTLCache(capacity=10000, ttl_seconds=300)
 
         # Context lookups cache
         self.context_cache = LRUTTLCache(capacity=20000, ttl_seconds=600)
 
+    def register_threshold_engine(self, engine):
+        self.threshold_engine = engine
+
     def load_rules(self, new_rules):
-        """Loads and pre-compiles rule maps during load or hot reload."""
+        """Loads and pre-compiles rule maps during load or hot reload.
+
+        Threshold state is kept for stateful rules whose definition is unchanged
+        and dropped for rules that changed or were removed.
+        """
         self.rules_cache = new_rules
+        if self.threshold_engine is not None:
+            self.threshold_engine.sync_rules(new_rules)
         
         # Categorize behavioral rules
         self.behavioral_rules = []
@@ -75,16 +87,6 @@ class RDFRuleCache:
 
     def get_behavioral_rules(self):
         return self.behavioral_rules
-
-    # Threshold state helpers
-    def get_threshold_state(self, rule_id, session_key):
-        cache_key = f"{rule_id}:{session_key}"
-        res = self.threshold_state_cache.get(cache_key)
-        return res if res is not None else []
-
-    def set_threshold_state(self, rule_id, session_key, state):
-        cache_key = f"{rule_id}:{session_key}"
-        self.threshold_state_cache.set(cache_key, state)
 
     # Sequence state helpers
     def get_sequence_state(self, rule_id, session_key):
@@ -105,12 +107,13 @@ class RDFRuleCache:
     def set_context(self, ip_or_domain, data):
         self.context_cache.set(ip_or_domain, data)
 
-    def clear_correlation_states(self):
-        """Clears buffers on rule hot reloading."""
-        self.threshold_state_cache.clear()
+    def clear_correlation_states(self, keep_threshold_state=False):
+        """Clears sequence and context caches; threshold state too unless ``keep_threshold_state``."""
+        if self.threshold_engine is not None and not keep_threshold_state:
+            self.threshold_engine.reset()
         self.sequence_state_cache.clear()
         self.context_cache.clear()
-        print("[Cache] Flushed all correlation and context caches due to hot reload.")
+        logger.info("[Cache] Flushed correlation caches (threshold state kept: %s).", keep_threshold_state)
 
 
 class DistributedRDFRuleCache:
