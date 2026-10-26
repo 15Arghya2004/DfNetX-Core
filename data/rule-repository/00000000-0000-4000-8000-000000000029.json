@@ -1,0 +1,53 @@
+{
+    "rule_id": "00000000-0000-4000-8000-000000000029",
+    "rule_name": "IDS C2/Trojan Signature",
+    "description": "Detects IDS C2/Trojan Signature",
+    "category": "C2",
+    "severity": "high",
+    "confidence": 85,
+    "base_risk_score": 75,
+    "version": "3",
+    "mitre_mapping": [
+        {
+            "tactic": "Command and Control",
+            "technique_id": "T1071"
+        }
+    ],
+    "conditions": {
+        "all": [
+            {
+                "field": "event_type",
+                "operator": "equals",
+                "value": "alert"
+            }
+        ],
+        "any": [
+            {
+                "field": "threat.signature",
+                "operator": "contains",
+                "value": "meterpreter"
+            },
+            {
+                "field": "threat.signature",
+                "operator": "contains",
+                "value": "cobalt"
+            },
+            {
+                "field": "threat.category",
+                "operator": "contains",
+                "value": "trojan"
+            },
+            {
+                "field": "threat.category",
+                "operator": "contains",
+                "value": "command and control"
+            }
+        ]
+    },
+    "recommended_actions": [
+        {
+            "step": 1,
+            "action": "Investigate immediately."
+        }
+    ]
+}

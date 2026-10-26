@@ -53,21 +53,73 @@ def validate_dependencies() -> List[str]:
     return missing
 
 
+# Minimum secret lengths enforced when authentication is enabled.
+MIN_API_KEY_LENGTH = 24
+MIN_JWT_SECRET_LENGTH = 32
+
+# Placeholder / documentation / test values that must never protect a deployment
+# (compared case-insensitively). Values are not echoed back in error messages.
+KNOWN_WEAK_SECRETS = {
+    "change-me-strong-random-key",
+    "change-me-32-char-minimum-secret",
+    "testkey",
+    "test-key",
+    "dev-key",
+    "dev-secret-32-chars-minimum!!",
+    "changeme",
+    "change-me",
+    "secret",
+    "password",
+    "admin",
+    "dfnetx",
+    "your-api-key",
+    "your-secret-key",
+    "your-strong-api-key-here",   # README secrets/ example
+    "your-jwt-secret-32chars+",   # README secrets/ example
+}
+
+_GENERATE_HINT = "Generate one with: python -c \"import secrets; print(secrets.token_urlsafe(32))\""
+
+
+def secret_weakness(value: str, min_length: int) -> str:
+    """Return a reason the secret is weak, or "" if it is acceptable."""
+    if not value:
+        return "is not set"
+    lowered = value.strip().lower()
+    if lowered in KNOWN_WEAK_SECRETS or lowered.startswith(("change-me", "changeme")):
+        return "is a known placeholder/default value"
+    if len(value) < min_length:
+        return f"is shorter than {min_length} characters"
+    if len(set(value)) < 8:
+        return "has too little variety (fewer than 8 distinct characters)"
+    return ""
+
+
 def validate_environment() -> List[str]:
     settings = get_settings()
     errors: List[str] = []
 
     if settings.AUTH_ENABLED:
-        if not settings.DFNETX_API_KEY or settings.DFNETX_API_KEY == "change-me-strong-random-key":
+        reason = secret_weakness(settings.DFNETX_API_KEY, MIN_API_KEY_LENGTH)
+        if reason:
             errors.append(
-                "AUTH_ENABLED=true requires a valid DFNETX_API_KEY or DFNETX_API_KEY_FILE. "
-                "Set it in .env or provide a Docker secret."
+                f"AUTH_ENABLED=true requires a strong DFNETX_API_KEY (or DFNETX_API_KEY_FILE): "
+                f"the configured value {reason}. {_GENERATE_HINT}"
             )
-        if not settings.JWT_SECRET_KEY or settings.JWT_SECRET_KEY == "change-me-32-char-minimum-secret":
+        reason = secret_weakness(settings.JWT_SECRET_KEY, MIN_JWT_SECRET_LENGTH)
+        if reason:
             errors.append(
-                "AUTH_ENABLED=true requires a valid JWT_SECRET_KEY or JWT_SECRET_KEY_FILE. "
-                "Set it in .env or provide a Docker secret."
+                f"AUTH_ENABLED=true requires a strong JWT_SECRET_KEY (or JWT_SECRET_KEY_FILE): "
+                f"the configured value {reason}. {_GENERATE_HINT}"
             )
+    else:
+        logger.warning(
+            "\n" + "!" * 78 + "\n"
+            "!! SECURITY WARNING: DFNETX_AUTH_ENABLED=false — authentication is DISABLED.\n"
+            "!! Every API route and the live WebSocket accept anonymous callers as admin.\n"
+            "!! Use this only on an isolated development machine, never on a shared host.\n"
+            + "!" * 78
+        )
 
     paths_to_check = [
         settings.DATA_DIR,

@@ -1,0 +1,50 @@
+{
+    "rule_id": "00000000-0000-4000-8000-000000000030",
+    "rule_name": "Low-and-Slow Brute Force Authentication",
+    "description": "Detects Low-and-Slow Brute Force Authentication",
+    "category": "Authentication",
+    "severity": "medium",
+    "confidence": 85,
+    "base_risk_score": 50,
+    "version": "3",
+    "mitre_mapping": [
+        {
+            "tactic": "Credential Access",
+            "technique_id": "T1110"
+        }
+    ],
+    "conditions": {
+        "any": [
+            {
+                "field": "event_type",
+                "operator": "in",
+                "value": [
+                    "auth_failure",
+                    "authentication_failure",
+                    "logon_failure"
+                ]
+            },
+            {
+                "field": "raw_event.rule.groups",
+                "operator": "contains",
+                "value": "authentication_failed"
+            }
+        ]
+    },
+    "recommended_actions": [
+        {
+            "step": 1,
+            "action": "Investigate immediately."
+        }
+    ],
+    "thresholds": {
+        "aggregation": "count",
+        "count": 20,
+        "time_window_seconds": 86400,
+        "group_by": [
+            "source.ip",
+            "destination.ip"
+        ],
+        "suppress_seconds": 86400
+    }
+}

@@ -49,6 +49,17 @@ class Settings:
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = int(os.getenv("JWT_EXPIRE_MINUTES", "480"))
     AUTH_ENABLED: bool = os.getenv("DFNETX_AUTH_ENABLED", "true").lower() == "true"
+    # Interactive API docs (/docs, /redoc, /openapi.json). Off by default; enable only
+    # for local development.
+    ENABLE_DOCS: bool = os.getenv("DFNETX_ENABLE_DOCS", "false").lower() == "true"
+
+    @property
+    def WS_ALLOWED_ORIGINS(self) -> list:
+        """Extra browser origins allowed to open /ws/live (comma-separated
+        DFNETX_WS_ALLOWED_ORIGINS, e.g. "https://soc.example.com"). Same-origin
+        requests (Origin host:port == Host header) are always allowed."""
+        raw = os.getenv("DFNETX_WS_ALLOWED_ORIGINS", "")
+        return [o.strip().rstrip("/").lower() for o in raw.split(",") if o.strip()]
 
     # ── AI Integration ─────────────────────────────────────────
     OPENAI_API_KEY: str = _get_secret("OPENAI_API_KEY", "")

@@ -14,8 +14,8 @@ import re
 import sqlite3
 from datetime import datetime, timezone
 
-API_BASE = "http://127.0.0.1:8000"
-HEADERS = {"X-API-Key": "testkey", "Content-Type": "application/json"}
+API_BASE = os.getenv("DFNETX_TEST_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+HEADERS = {"X-API-Key": os.getenv("DFNETX_TEST_API_KEY", "testkey"), "Content-Type": "application/json"}
 
 # Dedicated Red Team Release Gate Marker
 RELEASE_MARKER = f"FRG-{uuid.uuid4().hex[:8].upper()}"

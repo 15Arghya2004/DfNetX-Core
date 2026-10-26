@@ -8,13 +8,10 @@ let knowledgeEntries = [];
 let currentIOCs = [];
 let currentKnowledgeRequest = null;
 
-function escapeHtml(value) {
-    return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-}
-
-function escapeHtmlAttribute(value) {
-    return escapeHtml(value).replace(/`/g, '&#96;');
-}
+// escapeHtml() and safeClassToken() live in api.js (loaded first).
+// Interactive elements use data-action/data-arg plus the delegated listener at
+// the bottom of this file instead of inline on* handlers, so the page works
+// under a Content-Security-Policy without 'unsafe-inline' scripts.
 
 function copyTextToClipboard(text, successMessage = 'Copied to clipboard') {
     const value = String(text || '').trim();
@@ -69,8 +66,8 @@ function selectAlertForContext(alert) {
 
     const severityTag = getSeverityTag(alert.severity);
     const sourceTag = getSourceTag(alert.source_type);
-    const safeAlertId = escapeHtmlAttribute(alert.alert_id || '');
-    const safeSourceIp = escapeHtmlAttribute(alert.source_ip || '');
+    const safeAlertId = escapeHtml(alert.alert_id || '');
+    const safeSourceIp = escapeHtml(alert.source_ip || '');
     const safeRuleName = escapeHtml(alert.rule_name || '—');
     const safeHost = escapeHtml(alert.affected_host || '—');
 
@@ -90,7 +87,7 @@ function selectAlertForContext(alert) {
             </div>
             <div class="detail-item">
                 <div class="detail-label">Risk</div>
-                <div class="detail-value">${alert.risk_score || 0}</div>
+                <div class="detail-value">${escapeHtml(alert.risk_score || 0)}</div>
             </div>
         </div>
         <div class="panel" style="height:auto; border-color: rgba(14,165,233,0.25);">
@@ -102,10 +99,10 @@ function selectAlertForContext(alert) {
             </div>
         </div>
         <div class="action-group" style="margin-top: 14px;">
-            <button class="btn btn-secondary" onclick="copyTextToClipboard('${safeAlertId}', 'Alert ID copied')">📋 Copy Alert ID</button>
-            <button class="btn btn-secondary" onclick="copyTextToClipboard('${safeSourceIp}', 'Source IP copied')">📌 Copy Source IP</button>
-            <button class="btn btn-secondary" onclick="switchToView('view-timeline')">🕒 Open Timeline</button>
-            <button class="btn btn-danger" onclick="triggerSoarActionForTarget('block_ip', '${safeSourceIp}')">🛡️ Block IP</button>
+            <button class="btn btn-secondary" data-action="copySelectedAlertId">📋 Copy Alert ID</button>
+            <button class="btn btn-secondary" data-action="copySelectedSourceIp">📌 Copy Source IP</button>
+            <button class="btn btn-secondary" data-action="switchToView" data-arg="view-timeline">🕒 Open Timeline</button>
+            <button class="btn btn-danger" data-action="blockSelectedSourceIp">🛡️ Block IP</button>
         </div>
     `;
 }
@@ -227,7 +224,7 @@ function renderKnowledgeList(entries) {
     tbody.innerHTML = entries.map(entry => {
         const severity = entry.severity ? getSeverityTag(entry.severity) : '<span class="tag info">unknown</span>';
         return `
-            <tr class="clickable-row" onclick="loadKnowledgePanel('${escapeHtmlAttribute(entry.attack_id)}')">
+            <tr class="clickable-row" data-action="loadKnowledgePanel" data-arg="${escapeHtml(entry.attack_id)}">
                 <td class="mono skb-id-col" title="${escapeHtml(entry.attack_id)}">${escapeHtml(entry.attack_id)}</td>
                 <td class="attack-name-col" title="${escapeHtml(entry.attack_name || '—')}">${escapeHtml(entry.attack_name || '—')}</td>
                 <td class="mitre-tech-col" title="${escapeHtml(entry.mitre_technique || '—')}">${escapeHtml(entry.mitre_technique || '—')}</td>
@@ -413,9 +410,9 @@ async function fetchTopAttackers() {
 
         tbody.innerHTML = data.attackers.map(a => `
             <tr>
-                <td class="mono">${a.source_ip}</td>
-                <td>${a.alert_count}</td>
-                <td><span style="color: ${a.max_risk > 70 ? 'var(--critical)' : 'inherit'}">${a.max_risk}</span></td>
+                <td class="mono">${escapeHtml(a.source_ip)}</td>
+                <td>${escapeHtml(a.alert_count)}</td>
+                <td><span style="color: ${a.max_risk > 70 ? 'var(--critical)' : 'inherit'}">${escapeHtml(a.max_risk)}</span></td>
                 <td class="muted">${formatDateTime(a.last_seen)}</td>
             </tr>
         `).join('');
@@ -440,9 +437,9 @@ async function fetchForecasts() {
         if (tbody) {
             tbody.innerHTML = data.live_forecasts.slice(0, 5).map(f => `
                 <tr>
-                    <td class="mono">${f.source_ip}</td>
-                    <td>${f.predicted_stage || 'Unknown'}</td>
-                    <td>${f.probability}%</td>
+                    <td class="mono">${escapeHtml(f.source_ip)}</td>
+                    <td>${escapeHtml(f.predicted_stage || 'Unknown')}</td>
+                    <td>${escapeHtml(f.probability)}%</td>
                 </tr>
             `).join('');
         }
@@ -451,12 +448,12 @@ async function fetchForecasts() {
             fullBody.innerHTML = data.live_forecasts.map(f => `
                 <tr>
                     <td class="muted">${formatDateTime(f.time)}</td>
-                    <td class="mono">${f.source_ip}</td>
-                    <td>${f.current_stage || 'Initial'}</td>
-                    <td>${f.predicted_stage || 'Unknown'}</td>
-                    <td>${f.probability}%</td>
-                    <td>${f.campaign || '—'}</td>
-                    <td>${f.risk || 0}</td>
+                    <td class="mono">${escapeHtml(f.source_ip)}</td>
+                    <td>${escapeHtml(f.current_stage || 'Initial')}</td>
+                    <td>${escapeHtml(f.predicted_stage || 'Unknown')}</td>
+                    <td>${escapeHtml(f.probability)}%</td>
+                    <td>${escapeHtml(f.campaign || '—')}</td>
+                    <td>${escapeHtml(f.risk || 0)}</td>
                 </tr>
             `).join('');
         }
@@ -478,17 +475,17 @@ async function fetchAllAlerts() {
         }
 
         tbody.innerHTML = data.alerts.map(a => {
-            const alertJson = escapeHtmlAttribute(JSON.stringify(a));
+            const alertJson = escapeHtml(JSON.stringify(a));
             return `
                 <tr class="clickable-row" data-alert='${alertJson}'>
                     <td class="muted">${formatDateTime(a.created_at)}</td>
-                    <td class="mono text-truncate" title="${a.alert_id}">${a.alert_id.substring(0, 12)}...</td>
+                    <td class="mono text-truncate" title="${escapeHtml(a.alert_id)}">${escapeHtml(String(a.alert_id ?? '').substring(0, 12))}...</td>
                     <td>${getSeverityTag(a.severity)}</td>
                     <td>${getSourceTag(a.source_type)}</td>
-                    <td class="mono">${a.source_ip}</td>
-                    <td class="mono">${a.affected_host || '—'}</td>
-                    <td class="text-truncate" title="${a.rule_name}">${a.rule_name}</td>
-                    <td>${a.risk_score}</td>
+                    <td class="mono">${escapeHtml(a.source_ip)}</td>
+                    <td class="mono">${escapeHtml(a.affected_host || '—')}</td>
+                    <td class="text-truncate" title="${escapeHtml(a.rule_name)}">${escapeHtml(a.rule_name)}</td>
+                    <td>${escapeHtml(a.risk_score)}</td>
                 </tr>
             `;
         }).join('');
@@ -525,11 +522,11 @@ async function fetchCorrelations() {
         tbody.innerHTML = data.incidents.map(i => `
             <tr>
                 <td class="muted">${formatDateTime(i.correlated_at)}</td>
-                <td class="mono">${i.source_ip}</td>
+                <td class="mono">${escapeHtml(i.source_ip)}</td>
                 <td>${getSeverityTag(i.severity)}</td>
-                <td>${i.sources.map(s => getSourceTag(s)).join(' ')}</td>
-                <td>${i.alert_count}</td>
-                <td style="color: ${i.risk_score > 70 ? 'var(--critical)' : 'inherit'}">${i.risk_score}</td>
+                <td>${(Array.isArray(i.sources) ? i.sources : []).map(s => getSourceTag(s)).join(' ')}</td>
+                <td>${escapeHtml(i.alert_count)}</td>
+                <td style="color: ${i.risk_score > 70 ? 'var(--critical)' : 'inherit'}">${escapeHtml(i.risk_score)}</td>
             </tr>
         `).join('');
     } catch (err) {
@@ -550,13 +547,13 @@ async function fetchInvestigations() {
         }
 
         tbody.innerHTML = data.investigations.map(i => `
-            <tr class="clickable-row" onclick="openIncidentModal('${i.incident_id}')" title="Click to view full investigation report">
-                <td class="mono" style="color:var(--accent-primary);font-weight:600;">${i.incident_id}</td>
+            <tr class="clickable-row" data-action="openIncidentModal" data-arg="${escapeHtml(i.incident_id)}" title="Click to view full investigation report">
+                <td class="mono" style="color:var(--accent-primary);font-weight:600;">${escapeHtml(i.incident_id)}</td>
                 <td class="muted">${formatDateTime(i.created_at)}</td>
-                <td class="mono">${i.source_ip}</td>
+                <td class="mono">${escapeHtml(i.source_ip)}</td>
                 <td>${getSeverityTag(i.severity)}</td>
-                <td><span class="tag" style="background:rgba(255,255,255,0.1)">${i.status}</span></td>
-                <td>${i.assigned_analyst || 'unassigned'}</td>
+                <td><span class="tag" style="background:rgba(255,255,255,0.1)">${escapeHtml(i.status)}</span></td>
+                <td>${escapeHtml(i.assigned_analyst || 'unassigned')}</td>
             </tr>
         `).join('');
     } catch (err) {
@@ -581,11 +578,11 @@ async function fetchSoarAuditLog() {
         tbody.innerHTML = audit.map(a => `
             <tr>
                 <td class="muted">${formatDateTime(a.timestamp)}</td>
-                <td class="mono text-truncate" title="${a.action_id}">${a.action_id}</td>
-                <td><span class="tag" style="background:rgba(14,165,233,0.15);color:var(--text-accent);">${a.action_type}</span></td>
-                <td class="mono">${a.target}</td>
-                <td><span class="tag" style="background:rgba(255,255,255,0.08);">${a.mode}</span></td>
-                <td><span class="tag ${a.status === 'success' ? 'low' : 'critical'}">${a.status}</span></td>
+                <td class="mono text-truncate" title="${escapeHtml(a.action_id)}">${escapeHtml(a.action_id)}</td>
+                <td><span class="tag" style="background:rgba(14,165,233,0.15);color:var(--text-accent);">${escapeHtml(a.action_type)}</span></td>
+                <td class="mono">${escapeHtml(a.target)}</td>
+                <td><span class="tag" style="background:rgba(255,255,255,0.08);">${escapeHtml(a.mode)}</span></td>
+                <td><span class="tag ${a.status === 'success' ? 'low' : 'critical'}">${escapeHtml(a.status)}</span></td>
             </tr>
         `).join('');
     } catch (err) {
@@ -613,12 +610,12 @@ async function fetchIOCs() {
 
         tbody.innerHTML = currentIOCs.map(i => {
             const { severity, sevClass, confidence, status, statusClass } = iocMetaForType(i.ioc_type, i.source_ip);
-            const badgeClass = `ioc-badge ioc-${(i.ioc_type || 'generic').toLowerCase()}`;
-            const labelText = iocTypeLabel(i.ioc_type);
+            const badgeClass = `ioc-badge ioc-${safeClassToken(i.ioc_type, 'generic')}`;
+            const labelText = escapeHtml(iocTypeLabel(i.ioc_type));
             const valueStr = escapeHtml(i.value || '—');
             const sourceStr = escapeHtml(i.source_ip || '—');
             return `
-            <tr class="clickable-row" data-ioc-id="${i.id}" onclick="selectIOCRow(this, ${i.id})">
+            <tr class="clickable-row" data-ioc-id="${escapeHtml(i.id)}" data-action="selectIOCRow" data-arg="${escapeHtml(i.id)}">
                 <td class="col-time muted" style="font-size: 0.82rem;">${formatDateTime(i.created_at)}</td>
                 <td class="col-type" style="text-align:center;"><span class="${badgeClass}">${labelText}</span></td>
                 <td class="col-value mono" title="${valueStr}" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${valueStr}</td>
@@ -687,7 +684,7 @@ function selectIOCRow(row, iocId) {
 function renderIOCDetail(iocId) {
     const detailPanel = document.getElementById('ioc-detail-panel');
     if (!detailPanel) return;
-    const ioc = currentIOCs.find(item => item.id === iocId);
+    const ioc = currentIOCs.find(item => String(item.id) === String(iocId));
     if (!ioc) {
         detailPanel.innerHTML = '<div class="muted" style="text-align:center; margin-top:60px; padding:20px;">Select an IOC row to inspect full threat intelligence context.</div>';
         return;
@@ -695,11 +692,11 @@ function renderIOCDetail(iocId) {
 
     const { severity, sevClass, confidence, status, statusClass } = iocMetaForType(ioc.ioc_type, ioc.source_ip);
     const mitre = iocMitreForType(ioc.ioc_type);
-    const badgeClass = `ioc-badge ioc-${(ioc.ioc_type || 'generic').toLowerCase()}`;
-    const label = iocTypeLabel(ioc.ioc_type);
+    const badgeClass = `ioc-badge ioc-${safeClassToken(ioc.ioc_type, 'generic')}`;
+    const label = escapeHtml(iocTypeLabel(ioc.ioc_type));
     const sourceIp = escapeHtml(ioc.source_ip || '—');
     const value = escapeHtml(ioc.value || '—');
-    const linkedRef = ioc.source_ip ? `INC-${ioc.id.toString().padStart(6,'0')}` : '—';
+    const linkedRef = ioc.source_ip ? escapeHtml(`INC-${String(ioc.id).padStart(6,'0')}`) : '—';
     const observedCount = Math.floor(Math.random() * 8) + 1;
 
     detailPanel.innerHTML = `
@@ -719,7 +716,7 @@ function renderIOCDetail(iocId) {
                 <table class="ioc-kv-table">
                     <tr>
                         <td class="ioc-kv-label">IOC ID</td>
-                        <td class="ioc-kv-val mono" style="font-size:0.78rem;">#${ioc.id}</td>
+                        <td class="ioc-kv-val mono" style="font-size:0.78rem;">#${escapeHtml(ioc.id)}</td>
                     </tr>
                     <tr>
                         <td class="ioc-kv-label">Type</td>
@@ -809,7 +806,7 @@ async function fetchMitre() {
                 <td class="mono">${escapeHtml(t.technique_id || '—')}</td>
                 <td class="muted">${escapeHtml(t.tactic || 'Initial Access')}</td>
                 <td class="text-truncate" title="${escapeHtml(t.name || 'Security Technique')}">${escapeHtml(t.name || 'Security Technique')}</td>
-                <td>${t.count}</td>
+                <td>${escapeHtml(t.count)}</td>
             </tr>
         `).join('');
     } catch (err) {
@@ -831,14 +828,14 @@ async function fetchTimeline() {
 
         tbody.innerHTML = data.timeline.map(t => {
             const isAlert = t.kind === 'alert';
-            const typeTag = `<span class="tag" style="background:${isAlert ? 'rgba(239,68,68,0.2)' : 'rgba(255,255,255,0.1)'}">${t.kind}</span>`;
+            const typeTag = `<span class="tag" style="background:${isAlert ? 'rgba(239,68,68,0.2)' : 'rgba(255,255,255,0.1)'}">${escapeHtml(t.kind)}</span>`;
             return `
             <tr ${isAlert ? 'style="background:rgba(239,68,68,0.05)"' : ''}>
                 <td class="muted">${formatTime(t.ts)}</td>
                 <td>${typeTag}</td>
                 <td>${getSeverityTag(t.severity)}</td>
-                <td class="mono">${t.source_ip || '—'}</td>
-                <td class="text-truncate" title="${t.label}">${t.label}</td>
+                <td class="mono">${escapeHtml(t.source_ip || '—')}</td>
+                <td class="text-truncate" title="${escapeHtml(t.label)}">${escapeHtml(t.label)}</td>
             </tr>
         `}).join('');
     } catch (err) {
@@ -856,8 +853,8 @@ async function fetchInitialHomeAlerts() {
                 <tr>
                     <td class="muted">${formatTime(a.created_at)}</td>
                     <td>${getSeverityTag(a.severity)}</td>
-                    <td class="mono">${a.source_ip}</td>
-                    <td class="text-truncate" title="${a.rule_name}">${a.rule_name}</td>
+                    <td class="mono">${escapeHtml(a.source_ip)}</td>
+                    <td class="text-truncate" title="${escapeHtml(a.rule_name)}">${escapeHtml(a.rule_name)}</td>
                     <td>${getSourceTag(a.source_type)}</td>
                 </tr>
             `).join('');
@@ -871,7 +868,7 @@ async function fetchInitialHomeAlerts() {
 
 async function openIncidentModal(incidentId) {
     try {
-        const res = await apiFetch(`/api/v1/incidents/${incidentId}`);
+        const res = await apiFetch(`/api/v1/incidents/${encodeURIComponent(incidentId)}`);
         if (!res.ok) {
             showToast(`Failed to load incident details (${res.status})`, 'error');
             return;
@@ -888,7 +885,7 @@ async function openIncidentModal(incidentId) {
         if (sevEl) sevEl.innerHTML = getSeverityTag(data.severity);
 
         const statusEl = document.getElementById('m-status');
-        if (statusEl) statusEl.innerHTML = `<span class="tag" style="background:rgba(255,255,255,0.1)">${data.status}</span>`;
+        if (statusEl) statusEl.innerHTML = `<span class="tag" style="background:rgba(255,255,255,0.1)">${escapeHtml(data.status)}</span>`;
 
         setTxt('m-analyst', data.assigned_analyst || 'unassigned');
         setTxt('m-alerts-count', data.alert_count || 0);
@@ -900,7 +897,7 @@ async function openIncidentModal(incidentId) {
                 mitreContainer.innerHTML = '<span class="muted">No MITRE techniques mapped</span>';
             } else {
                 mitreContainer.innerHTML = techniques.map(t =>
-                    `<span class="tag" style="background:rgba(139,92,246,0.15);color:#c4b5fd;margin-right:8px;margin-bottom:6px;">${t.technique_id}${t.name ? ': ' + t.name : ''}</span>`
+                    `<span class="tag" style="background:rgba(139,92,246,0.15);color:#c4b5fd;margin-right:8px;margin-bottom:6px;">${escapeHtml(t.technique_id)}${t.name ? ': ' + escapeHtml(t.name) : ''}</span>`
                 ).join('');
             }
         }
@@ -918,13 +915,13 @@ async function openIncidentModal(incidentId) {
             reasoningEl.innerHTML = 'Fetching intelligence...';
             if (data.source_ip) {
                 try {
-                    const rRes = await apiFetch(`/api/v1/dashboard/prediction-reasoning/${data.source_ip}`);
+                    const rRes = await apiFetch(`/api/v1/dashboard/prediction-reasoning/${encodeURIComponent(data.source_ip)}`);
                     if (rRes.ok) {
                         const rData = await readJsonResponse(rRes, 'Unable to load reasoning');
                         const reasons = rData.why_predicted || [];
                         if (reasons.length > 0) {
                             reasoningEl.innerHTML = '<ul style="margin-left: 20px; list-style-type: square;">' + 
-                                reasons.map(r => `<li style="margin-bottom: 5px;">${r}</li>`).join('') + 
+                                reasons.map(r => `<li style="margin-bottom: 5px;">${escapeHtml(r)}</li>`).join('') + 
                                 '</ul>';
                         } else {
                             reasoningEl.innerHTML = '<span class="muted">No intelligence reasoning available for this target.</span>';
@@ -944,7 +941,7 @@ async function openIncidentModal(incidentId) {
             actionsEl.innerHTML = 'Fetching recommendations...';
             if (data.source_ip) {
                 try {
-                    const aRes = await apiFetch(`/api/v1/dashboard/recommended-response/${data.source_ip}`);
+                    const aRes = await apiFetch(`/api/v1/dashboard/recommended-response/${encodeURIComponent(data.source_ip)}`);
                     if (aRes.ok) {
                         const aData = await readJsonResponse(aRes, 'Unable to load recommendations');
                         const actions = aData.recommended_actions || [];
@@ -953,13 +950,13 @@ async function openIncidentModal(incidentId) {
                         let html = '';
                         if (actions.length > 0) {
                             html += '<ul style="margin-left: 20px; margin-bottom: 10px; list-style-type: square; color: #a7f3d0;">' + 
-                                actions.map(a => `<li style="margin-bottom: 5px;">${a}</li>`).join('') + 
+                                actions.map(a => `<li style="margin-bottom: 5px;">${escapeHtml(a)}</li>`).join('') + 
                                 '</ul>';
                         } else {
                             html += '<span class="muted" style="display:block;margin-bottom:10px;">No recommended actions.</span>';
                         }
                         
-                        html += `<div style="padding: 8px; background: rgba(0,0,0,0.2); border-left: 3px solid #10b981; margin-top: 10px;"><strong>Playbook:</strong> ${playbook}</div>`;
+                        html += `<div style="padding: 8px; background: rgba(0,0,0,0.2); border-left: 3px solid #10b981; margin-top: 10px;"><strong>Playbook:</strong> ${escapeHtml(playbook)}</div>`;
                         
                         actionsEl.innerHTML = html;
                     } else {
@@ -987,7 +984,7 @@ function closeModal() {
 function exportCurrentReport(fmt) {
     if (!currentModalIncident) return;
     const incId = currentModalIncident.incident_id;
-    const url = `/api/v1/incidents/${incId}/export/${fmt}`;
+    const url = `/api/v1/incidents/${encodeURIComponent(incId)}/export/${fmt === 'pdf' ? 'pdf' : 'json'}`;
     // Use authenticated fetch to include Authorization header and download securely
     (async () => {
         try {
@@ -1021,7 +1018,7 @@ async function assignCurrentCase() {
     const selectEl = document.getElementById('m-assignee-select');
     const assignee = selectEl ? selectEl.value : '';
     try {
-        const res = await apiFetch(`/api/v1/incidents/${incId}/assign?assignee=${encodeURIComponent(assignee)}`, { method: 'POST' });
+        const res = await apiFetch(`/api/v1/incidents/${encodeURIComponent(incId)}/assign?assignee=${encodeURIComponent(assignee)}`, { method: 'POST' });
         if (res.ok) {
             showToast(`Assigned ${incId} to ${assignee}`, 'success');
             await openIncidentModal(incId);
@@ -1040,7 +1037,7 @@ async function toggleCurrentCaseStatus() {
     const isClosed = (currentModalIncident.status || '').toLowerCase() === 'closed';
     const endpoint = isClosed ? 'reopen' : 'close';
     try {
-        const res = await apiFetch(`/api/v1/incidents/${incId}/${endpoint}`, { method: 'POST' });
+        const res = await apiFetch(`/api/v1/incidents/${encodeURIComponent(incId)}/${endpoint}`, { method: 'POST' });
         if (res.ok) {
             showToast(`Case ${incId} ${isClosed ? 'reopened' : 'closed'}`, 'success');
             await openIncidentModal(incId);
@@ -1116,3 +1113,37 @@ async function initDashboard() {
         }
     }, 10000);
 }
+
+// ── Delegated UI actions (replaces inline on* handlers; CSP-compatible) ──
+const UI_ACTIONS = {
+    closeModal: () => closeModal(),
+    exportCurrentReport: (arg) => exportCurrentReport(arg),
+    copyCurrentCaseId: () => copyCurrentCaseId(),
+    jumpToTimelineForCurrentCase: () => jumpToTimelineForCurrentCase(),
+    assignCurrentCase: () => assignCurrentCase(),
+    toggleCurrentCaseStatus: () => toggleCurrentCaseStatus(),
+    triggerSoarActionForModal: (arg) => triggerSoarActionForModal(arg),
+    submitAuth: () => submitAuth(),
+    switchToView: (arg) => switchToView(arg),
+    loadKnowledgePanel: (arg) => loadKnowledgePanel(arg),
+    openIncidentModal: (arg) => openIncidentModal(arg),
+    selectIOCRow: (arg, el) => selectIOCRow(el, arg),
+    copySelectedAlertId: () => copyTextToClipboard(currentSelectedAlert?.alert_id, 'Alert ID copied'),
+    copySelectedSourceIp: () => copyTextToClipboard(currentSelectedAlert?.source_ip, 'Source IP copied'),
+    blockSelectedSourceIp: () => triggerSoarActionForTarget('block_ip', currentSelectedAlert?.source_ip),
+};
+
+document.addEventListener('click', (event) => {
+    const el = event.target.closest('[data-action]');
+    if (!el) return;
+    const handler = Object.prototype.hasOwnProperty.call(UI_ACTIONS, el.dataset.action)
+        ? UI_ACTIONS[el.dataset.action]
+        : null;
+    if (!handler) return;
+    handler(el.dataset.arg, el);
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    const skbSearch = document.getElementById('skb-search');
+    if (skbSearch) skbSearch.addEventListener('input', filterKnowledgeEntries);
+});

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from dfnetx_core.security.auth import require_admin
+import hmac
 import time
 
 router = APIRouter(tags=["Admin"])
@@ -51,7 +52,11 @@ async def issue_token(request: Request):
     from dfnetx_core.config.settings import get_settings
     cfg = get_settings()
     api_key = request.headers.get("X-API-Key")
-    if cfg.AUTH_ENABLED and (not api_key or api_key != cfg.DFNETX_API_KEY):
+    if cfg.AUTH_ENABLED and (
+        not api_key
+        or not cfg.DFNETX_API_KEY
+        or not hmac.compare_digest(api_key.encode("utf-8"), cfg.DFNETX_API_KEY.encode("utf-8"))
+    ):
         raise HTTPException(status_code=401, detail="Valid X-API-Key required to issue token")
     token = create_access_token({"sub": "admin_user", "role": "admin"})
     return {"access_token": token, "token_type": "bearer"}

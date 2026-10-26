@@ -130,33 +130,48 @@ async def lifespan(app: FastAPI):
 
     logger.info("Shutdown complete.")
 
+# Interactive API docs (/docs, /redoc, /openapi.json) expose the full attack surface,
+# so they are disabled unless DFNETX_ENABLE_DOCS=true (intended for local development).
+_docs_enabled = settings.ENABLE_DOCS
 app = FastAPI(
     title="DfNetX V10 Core Platform",
     version="10.0.0",
     description="Unified DfNetX V10 Cybersecurity Platform",
-    lifespan=lifespan
+    lifespan=lifespan,
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url="/redoc" if _docs_enabled else None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
 )
 
-# Include all routers
-app.include_router(threat_router, prefix="/api/v1/threat", dependencies=[Depends(get_current_user)])
-app.include_router(prediction_router, prefix="/api/v1/predictions")
-app.include_router(investigation_router, prefix="/api/v1/investigations")
-app.include_router(incident_router, prefix="/api/v1/incidents")
-app.include_router(rule_router, prefix="/api/v1/rules")
-app.include_router(connector_router, prefix="/api/v1/connectors")
+from dfnetx_core.security.headers import SecurityHeadersMiddleware
+app.add_middleware(SecurityHeadersMiddleware)
+
+# Include all routers.
+# Every API router requires an authenticated caller. Routers that mix reads and
+# writes enforce the stricter role per route (require_admin / require_soc_analyst).
+# Public exceptions: /ready, /api/v1/admin/health, /api/v1/admin/ready,
+# /api/v1/admin/auth/token (checks the API key itself) and the static dashboard.
+# The WebSocket router authenticates inside the handler (see ws_routes.py).
+_authenticated = [Depends(get_current_user)]
+app.include_router(threat_router, prefix="/api/v1/threat", dependencies=_authenticated)
+app.include_router(prediction_router, prefix="/api/v1/predictions", dependencies=_authenticated)
+app.include_router(investigation_router, prefix="/api/v1/investigations", dependencies=_authenticated)
+app.include_router(incident_router, prefix="/api/v1/incidents", dependencies=_authenticated)
+app.include_router(rule_router, prefix="/api/v1/rules", dependencies=_authenticated)
+app.include_router(connector_router, prefix="/api/v1/connectors", dependencies=_authenticated)
 app.include_router(admin_router, prefix="/api/v1/admin")
-app.include_router(suppression_router, prefix="/api/v1/suppression")
-app.include_router(dashboard_router, prefix="/api/v1/dashboard", dependencies=[Depends(get_current_user)])
+app.include_router(suppression_router, prefix="/api/v1/suppression", dependencies=_authenticated)
+app.include_router(dashboard_router, prefix="/api/v1/dashboard", dependencies=_authenticated)
 app.include_router(ws_router)
 
 from dfnetx_core.api.soar_routes import router as soar_router
 app.include_router(soar_router, prefix="/api/v1/soar", dependencies=[Depends(require_soc_analyst)])
 
 from dfnetx_core.api.explainability_routes import router as explainability_router
-app.include_router(explainability_router)
+app.include_router(explainability_router, dependencies=_authenticated)
 
 from dfnetx_core.api.knowledge_routes import router as knowledge_router
-app.include_router(knowledge_router, prefix="/api/v1/knowledge")
+app.include_router(knowledge_router, prefix="/api/v1/knowledge", dependencies=_authenticated)
 
 import os
 from fastapi.staticfiles import StaticFiles
@@ -183,17 +198,17 @@ async def root():
 def readiness_probe():
     return {"status": "ready", "version": "10.0.0"}
 
-@app.get("/api/v1/trace/{event_id}", tags=["Observability"])
+@app.get("/api/v1/trace/{event_id}", tags=["Observability"], dependencies=_authenticated)
 def get_pipeline_trace(event_id: str):
     from dfnetx_core.storage.event_store import get_event_store
     return get_event_store().get_lifecycle_trace(event_id)
 
-@app.get("/api/v1/connectors/health", tags=["Observability"])
+@app.get("/api/v1/connectors/health", tags=["Observability"], dependencies=_authenticated)
 def get_connectors_health():
     from dfnetx_core.storage.event_store import get_event_store
     return get_event_store().get_collector_health()
 
-@app.get("/api/v1/ingest/metrics", tags=["Observability"])
+@app.get("/api/v1/ingest/metrics", tags=["Observability"], dependencies=_authenticated)
 def get_ingest_metrics(request: Request):
     engines = getattr(request.app.state, "engines", None)
     worker = getattr(engines, "ingest_worker", None)
@@ -205,17 +220,17 @@ def get_ingest_metrics(request: Request):
         return stats
     return {"status": "unavailable"}
 
-@app.get("/api/v1/invalid/events", tags=["Observability"])
+@app.get("/api/v1/invalid/events", tags=["Observability"], dependencies=_authenticated)
 def get_invalid_events(limit: int = 100):
     from dfnetx_core.storage.event_store import get_event_store
     return get_event_store().get_invalid_events(limit)
 
-@app.get("/api/v1/audit/logs", tags=["Observability"])
+@app.get("/api/v1/audit/logs", tags=["Observability"], dependencies=_authenticated)
 def get_audit_logs(limit: int = 100):
     from dfnetx_core.storage.event_store import get_event_store
     return get_event_store().get_audit_logs(limit)
 
-@app.get("/metrics", tags=["Observability"])
+@app.get("/metrics", tags=["Observability"], dependencies=_authenticated)
 def metrics_probe():
     from dfnetx_core.storage.event_store import get_event_store
     db = get_event_store()

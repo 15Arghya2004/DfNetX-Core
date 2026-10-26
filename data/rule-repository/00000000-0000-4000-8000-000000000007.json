@@ -4,9 +4,9 @@
     "description": "Detects Large Data Exfiltration",
     "category": "Exfiltration",
     "severity": "high",
-    "confidence": 80,
-    "base_risk_score": 60,
-    "version": "1",
+    "confidence": 85,
+    "base_risk_score": 75,
+    "version": "3",
     "mitre_mapping": [
         {
             "tactic": "Exfiltration",
@@ -18,7 +18,7 @@
             {
                 "field": "network.bytes_out",
                 "operator": "greater_than",
-                "value": 500000000
+                "value": 0
             }
         ]
     },
@@ -27,5 +27,16 @@
             "step": 1,
             "action": "Investigate immediately."
         }
-    ]
+    ],
+    "thresholds": {
+        "aggregation": "sum",
+        "sum_field": "network.bytes_out",
+        "count": 500000000,
+        "time_window_seconds": 3600,
+        "group_by": [
+            "source.ip",
+            "destination.ip"
+        ],
+        "suppress_seconds": 3600
+    }
 }

@@ -4,9 +4,9 @@
     "description": "Detects Suspicious PowerShell Execution",
     "category": "Execution",
     "severity": "high",
-    "confidence": 80,
-    "base_risk_score": 60,
-    "version": "1",
+    "confidence": 85,
+    "base_risk_score": 75,
+    "version": "3",
     "mitre_mapping": [
         {
             "tactic": "Execution",
@@ -17,8 +17,20 @@
         "all": [
             {
                 "field": "process.command_line",
+                "operator": "regex_match",
+                "value": "powershell|pwsh"
+            }
+        ],
+        "any": [
+            {
+                "field": "process.command_line",
                 "operator": "contains",
                 "value": "-EncodedCommand"
+            },
+            {
+                "field": "process.command_line",
+                "operator": "regex_match",
+                "value": "(^|\\s)[-/](e|ec|en|enc|enco|encod|encode|encoded|encodedc|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)\\s+\\S{8,}"
             }
         ]
     },
@@ -27,5 +39,16 @@
             "step": 1,
             "action": "Investigate immediately."
         }
-    ]
+    ],
+    "thresholds": {
+        "aggregation": "count",
+        "count": 1,
+        "time_window_seconds": 600,
+        "group_by": [
+            "source.hostname",
+            "source.ip",
+            "process.command_line"
+        ],
+        "suppress_seconds": 600
+    }
 }

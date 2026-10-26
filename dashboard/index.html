@@ -6,7 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DfNetX V10 - Unified SOC Platform</title>
     <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Pinned version + Subresource Integrity (sha384 of chart.js@4.4.1/dist/chart.umd.js,
+         verified identical to the npm tarball). Update both together. -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"
+        integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG"
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <style>
         :root {
             /* Color Palette */
@@ -1318,7 +1322,7 @@
                     <div class="panel kb-table-panel" style="min-width: 0; overflow: hidden;">
                         <div class="panel-header" style="flex-wrap: wrap; gap: 12px;">
                             <div class="panel-title">DfNetX Knowledge Base (SKB)</div>
-                            <input type="text" id="skb-search" list="skb-id-suggestions" placeholder="Filter SKB records by ID, name, technique, or tactic" class="btn-select" style="width: 320px; display: inline-block;" oninput="filterKnowledgeEntries()">
+                            <input type="text" id="skb-search" list="skb-id-suggestions" placeholder="Filter SKB records by ID, name, technique, or tactic" class="btn-select" style="width: 320px; display: inline-block;">
                             <datalist id="skb-id-suggestions"></datalist>
                         </div>
                         <div class="panel-content" style="overflow: auto;">
@@ -1364,7 +1368,7 @@
         <div class="modal-card">
             <div class="modal-header">
                 <h3 class="modal-title" id="modal-incident-title">Investigation Report Detail</h3>
-                <button class="modal-close" onclick="closeModal()">&times;</button>
+                <button class="modal-close" data-action="closeModal">&times;</button>
             </div>
             <div class="modal-body" id="modal-body">
                 <div class="detail-grid">
@@ -1397,10 +1401,10 @@
             </div>
             <div class="modal-footer">
                 <div class="action-group">
-                    <button class="btn btn-secondary" onclick="exportCurrentReport('pdf')">📄 Export PDF</button>
-                    <button class="btn btn-secondary" onclick="exportCurrentReport('json')">💾 Export JSON</button>
-                    <button class="btn btn-secondary" onclick="copyCurrentCaseId()">📋 Copy Case ID</button>
-                    <button class="btn btn-secondary" onclick="jumpToTimelineForCurrentCase()">🕒 View Timeline</button>
+                    <button class="btn btn-secondary" data-action="exportCurrentReport" data-arg="pdf">📄 Export PDF</button>
+                    <button class="btn btn-secondary" data-action="exportCurrentReport" data-arg="json">💾 Export JSON</button>
+                    <button class="btn btn-secondary" data-action="copyCurrentCaseId">📋 Copy Case ID</button>
+                    <button class="btn btn-secondary" data-action="jumpToTimelineForCurrentCase">🕒 View Timeline</button>
                 </div>
                 <div class="action-group">
                     <select id="m-assignee-select" class="btn btn-select">
@@ -1408,10 +1412,10 @@
                         <option value="analyst_bob">Analyst Bob</option>
                         <option value="soc_lead">SOC Lead</option>
                     </select>
-                    <button class="btn btn-primary" onclick="assignCurrentCase()">Assign</button>
-                    <button class="btn btn-warning" id="m-btn-toggle-status" onclick="toggleCurrentCaseStatus()">Close Case</button>
-                    <button class="btn btn-danger" onclick="triggerSoarActionForModal('block_ip')">🛡️ Block IP</button>
-                    <button class="btn btn-danger" onclick="triggerSoarActionForModal('isolate_host')">⚡ Isolate Host</button>
+                    <button class="btn btn-primary" data-action="assignCurrentCase">Assign</button>
+                    <button class="btn btn-warning" id="m-btn-toggle-status" data-action="toggleCurrentCaseStatus">Close Case</button>
+                    <button class="btn btn-danger" data-action="triggerSoarActionForModal" data-arg="block_ip">🛡️ Block IP</button>
+                    <button class="btn btn-danger" data-action="triggerSoarActionForModal" data-arg="isolate_host">⚡ Isolate Host</button>
                 </div>
             </div>
         </div>
@@ -1428,7 +1432,7 @@
                 <input type="password" id="auth-api-key" placeholder="Enter X-API-Key..." style="width: 100%; padding: 0.5rem; background: var(--darker); border: 1px solid var(--border); color: var(--text-main); border-radius: 4px; font-family: mono;">
             </div>
             <div class="modal-footer" style="justify-content: flex-end;">
-                <button class="btn btn-primary" onclick="submitAuth()">Login</button>
+                <button class="btn btn-primary" data-action="submitAuth">Login</button>
             </div>
         </div>
     </div>

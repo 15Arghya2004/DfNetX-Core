@@ -87,10 +87,10 @@ function handleWsUpdate(data) {
                 const tr = document.createElement('tr');
                 tr.className = 'new-row';
                 tr.innerHTML = `
-                    <td class="muted">${formatTime(a.created_at)}</td>
+                    <td class="muted">${escapeHtml(formatTime(a.created_at))}</td>
                     <td>${getSeverityTag(a.severity)}</td>
-                    <td class="mono">${a.source_ip}</td>
-                    <td class="text-truncate" title="${a.rule_name}">${a.rule_name}</td>
+                    <td class="mono">${escapeHtml(a.source_ip)}</td>
+                    <td class="text-truncate" title="${escapeHtml(a.rule_name)}">${escapeHtml(a.rule_name)}</td>
                     <td>${getSourceTag(a.source_type)}</td>
                 `;
                 tbody.insertBefore(tr, tbody.firstChild);

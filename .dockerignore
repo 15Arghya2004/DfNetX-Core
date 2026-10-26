@@ -12,8 +12,22 @@ validation/
 suricata/test_suricata.py
 
 # ── Git metadata ─────────────────────────────────────────────────────────────
+.git
 .git/
 .gitignore
+
+# ── Secrets and private keys (never bake credentials into an image) ──────────
+secrets/
+config/wazuh_indexer_ssl_certs/*key*
+
+# ── Scratch, probe and local runtime artifacts ───────────────────────────────
+tmp/
+tmp_*.py
+data_live/
+*.db
+**/*.db
+*.pdf
+**/*.pdf
 
 # ── Development environment files ────────────────────────────────────────────
 .env.example

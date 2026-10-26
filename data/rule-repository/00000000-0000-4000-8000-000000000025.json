@@ -6,7 +6,7 @@
     "severity": "high",
     "confidence": 85,
     "base_risk_score": 75,
-    "version": "2",
+    "version": "3",
     "mitre_mapping": [
         {
             "tactic": "Execution",
@@ -32,5 +32,15 @@
             "step": 1,
             "action": "Investigate immediately."
         }
-    ]
+    ],
+    "thresholds": {
+        "aggregation": "count",
+        "count": 1,
+        "time_window_seconds": 300,
+        "group_by": [
+            "rule.id",
+            "source.hostname"
+        ],
+        "suppress_seconds": 300
+    }
 }

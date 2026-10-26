@@ -4,9 +4,9 @@
     "description": "Detects LSASS Memory Dump",
     "category": "Credential Access",
     "severity": "critical",
-    "confidence": 80,
-    "base_risk_score": 40,
-    "version": "1",
+    "confidence": 85,
+    "base_risk_score": 75,
+    "version": "3",
     "mitre_mapping": [
         {
             "tactic": "Credential Access",
@@ -19,6 +19,11 @@
                 "field": "process.command_line",
                 "operator": "contains",
                 "value": "procdump"
+            },
+            {
+                "field": "process.command_line",
+                "operator": "contains",
+                "value": "lsass"
             }
         ]
     },

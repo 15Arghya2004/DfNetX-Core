@@ -6,7 +6,7 @@
     "severity": "medium",
     "confidence": 85,
     "base_risk_score": 50,
-    "version": "2",
+    "version": "3",
     "mitre_mapping": [
         {
             "tactic": "Collection",
@@ -49,6 +49,36 @@
             },
             {
                 "field": "file.name",
+                "operator": "ends_with",
+                "value": ".ps1"
+            },
+            {
+                "field": "fileinfo.filename",
+                "operator": "ends_with",
+                "value": ".exe"
+            },
+            {
+                "field": "fileinfo.filename",
+                "operator": "ends_with",
+                "value": ".dll"
+            },
+            {
+                "field": "fileinfo.filename",
+                "operator": "ends_with",
+                "value": ".sh"
+            },
+            {
+                "field": "fileinfo.filename",
+                "operator": "ends_with",
+                "value": ".elf"
+            },
+            {
+                "field": "fileinfo.filename",
+                "operator": "ends_with",
+                "value": ".bat"
+            },
+            {
+                "field": "fileinfo.filename",
                 "operator": "ends_with",
                 "value": ".ps1"
             }

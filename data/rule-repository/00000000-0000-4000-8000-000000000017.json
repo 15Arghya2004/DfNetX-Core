@@ -3,10 +3,10 @@
     "rule_name": "Data Staging",
     "description": "Detects Data Staging",
     "category": "Collection",
-    "severity": "medium",
-    "confidence": 80,
-    "base_risk_score": 40,
-    "version": "1",
+    "severity": "low",
+    "confidence": 85,
+    "base_risk_score": 50,
+    "version": "3",
     "mitre_mapping": [
         {
             "tactic": "Collection",

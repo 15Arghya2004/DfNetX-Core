@@ -6,7 +6,7 @@
     "severity": "high",
     "confidence": 85,
     "base_risk_score": 75,
-    "version": "2",
+    "version": "3",
     "mitre_mapping": [
         {
             "tactic": "Defense Evasion",
@@ -28,12 +28,27 @@
                 "value": "rootcheck"
             },
             {
+                "field": "decoder.name",
+                "operator": "equals",
+                "value": "rootcheck"
+            },
+            {
                 "field": "rule.groups",
                 "operator": "contains",
                 "value": "rootcheck"
             },
             {
                 "field": "rule.groups",
+                "operator": "contains",
+                "value": "syscheck"
+            },
+            {
+                "field": "raw_event.rule.groups",
+                "operator": "contains",
+                "value": "rootcheck"
+            },
+            {
+                "field": "raw_event.rule.groups",
                 "operator": "contains",
                 "value": "syscheck"
             }

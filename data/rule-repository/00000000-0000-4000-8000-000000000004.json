@@ -4,9 +4,9 @@
     "description": "Detects C2 Beaconing Activity",
     "category": "C2",
     "severity": "high",
-    "confidence": 80,
-    "base_risk_score": 60,
-    "version": "1",
+    "confidence": 85,
+    "base_risk_score": 75,
+    "version": "3",
     "mitre_mapping": [
         {
             "tactic": "Command and Control",
@@ -14,26 +14,19 @@
         }
     ],
     "conditions": {
-        "any": [
+        "all": [
             {
                 "field": "event_type",
                 "operator": "in",
-                "value": ["outbound_connection", "alert", "wazuh_alert"]
-            },
-            {
-                "field": "threat.signature",
-                "operator": "contains",
-                "value": "meterpreter"
-            },
-            {
-                "field": "threat.signature",
-                "operator": "contains",
-                "value": "meterpreter"
-            },
-            {
-                "field": "threat.category",
-                "operator": "contains",
-                "value": "trojan"
+                "value": [
+                    "flow",
+                    "connection_attempt",
+                    "outbound_connection",
+                    "network_connection",
+                    "sysmon_event_3",
+                    "zeek_conn",
+                    "tls"
+                ]
             }
         ]
     },
@@ -42,5 +35,25 @@
             "step": 1,
             "action": "Investigate immediately."
         }
-    ]
+    ],
+    "thresholds": {
+        "aggregation": "periodicity",
+        "count": 8,
+        "time_window_seconds": 3600,
+        "group_by": [
+            "source.ip",
+            "destination.ip",
+            "destination.port"
+        ],
+        "suppress_seconds": 3600,
+        "periodicity": {
+            "min_events": 8,
+            "max_cv": 0.15,
+            "min_interval_seconds": 10,
+            "relaxed": {
+                "min_events": 20,
+                "max_cv": 0.35
+            }
+        }
+    }
 }
