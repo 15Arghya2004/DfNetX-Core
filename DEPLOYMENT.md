@@ -48,6 +48,7 @@ DfNetX_V7/
    ```bash
    docker-compose up -d --build
    ```
+   The image runs as the non-root user `dfnetx` (UID/GID 10001) and excludes `secrets/`, private keys, `tmp/`, scratch scripts, `*.db` and `*.pdf` via `.dockerignore`. If you bind-mount the source tree (as the dev compose file does) or reuse a volume created by an older root-run image, see "Launch the Platform" in README.md for the required ownership changes.
 
 4. **Verify Deployment:**
    The single container `dfnetx-core` will now be running on port `8000`. You can check the unified health endpoint:

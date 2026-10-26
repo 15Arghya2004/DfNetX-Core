@@ -500,6 +500,11 @@ echo "wazuh-api-password"       > secrets/wazuh_api_password.txt
 docker compose up -d
 ```
 
+The `dfnetx-core` image runs as the unprivileged user `dfnetx` (UID/GID 10001). Two consequences for existing setups:
+
+- A `dfnetx-data` volume created by an older, root-run image keeps root ownership. Fix it once with `docker compose run --rm --user root dfnetx-core chown -R 10001:10001 /data`.
+- `docker-compose.yml` bind-mounts `./dfnetx_core` for development, and the threat-engine SQLite stores are still created inside that tree. On Linux hosts, make these directories writable for UID 10001 (for example `sudo chown 10001:10001 dfnetx_core/threat_engine/{profiles,campaign_memory,context} dfnetx_core/prediction_engine/storage dfnetx_core/investigation_engine/storage`) or remove the source bind mounts. Otherwise startup fails with `sqlite3.OperationalError: unable to open database file`.
+
 All 8 containers start. Allow approximately 60 seconds for Wazuh to initialise.
 
 ### 4. Open the Dashboard

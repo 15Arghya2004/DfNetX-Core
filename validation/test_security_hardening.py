@@ -498,3 +498,24 @@ def test_token_endpoint_uses_constant_time_compare(client):
     with open(os.path.join(REPO_ROOT, "dfnetx_core", "api", "admin_routes.py"), encoding="utf-8") as fh:
         src = fh.read()
     assert "hmac.compare_digest" in src and "!= cfg.DFNETX_API_KEY" not in src
+
+
+# ── M5: container runs as non-root and the build context excludes secrets ─────
+
+def test_dockerfile_runs_as_non_root():
+    with open(os.path.join(REPO_ROOT, "Dockerfile"), encoding="utf-8") as fh:
+        lines = [l.strip() for l in fh if l.strip() and not l.strip().startswith("#")]
+    users = [l for l in lines if l.upper().startswith("USER ")]
+    assert users, "Dockerfile has no USER instruction"
+    final_user = users[-1].split(None, 1)[1]
+    assert final_user.split(":")[0] not in ("root", "0")
+    # USER must come after the last RUN so the CMD runs unprivileged.
+    assert lines.index(users[-1]) > max(i for i, l in enumerate(lines) if l.upper().startswith("RUN "))
+
+
+def test_dockerignore_excludes_secrets_and_scratch():
+    with open(os.path.join(REPO_ROOT, ".dockerignore"), encoding="utf-8") as fh:
+        entries = {l.strip() for l in fh if l.strip() and not l.startswith("#")}
+    for required in ("secrets/", "config/wazuh_indexer_ssl_certs/*key*", "tmp/", "tmp_*.py",
+                     "*.db", "data_live/", "*.pdf", ".git"):
+        assert required in entries, f".dockerignore must exclude {required}"
