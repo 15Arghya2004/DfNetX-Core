@@ -1,24 +1,40 @@
 {
     "rule_id": "00000000-0000-4000-8000-000000000008",
-    "rule_name": "Privilege Escalation Attempt",
-    "description": "Detects Privilege Escalation Attempt",
-    "category": "Privilege Escalation",
+    "rule_name": "Discovery Command Burst",
+    "description": "Detects Discovery Command Burst",
+    "category": "Discovery",
     "severity": "medium",
-    "confidence": 80,
-    "base_risk_score": 40,
-    "version": "1",
+    "confidence": 85,
+    "base_risk_score": 50,
+    "version": "3",
     "mitre_mapping": [
         {
-            "tactic": "Privilege Escalation",
-            "technique_id": "T1068"
+            "tactic": "Discovery",
+            "technique_id": "T1033"
         }
     ],
     "conditions": {
         "all": [
             {
                 "field": "process.name",
-                "operator": "equals",
-                "value": "whoami.exe"
+                "operator": "in",
+                "value": [
+                    "whoami",
+                    "whoami.exe",
+                    "net",
+                    "net.exe",
+                    "net1.exe",
+                    "nltest",
+                    "nltest.exe",
+                    "systeminfo",
+                    "systeminfo.exe",
+                    "ipconfig",
+                    "ipconfig.exe",
+                    "quser",
+                    "quser.exe",
+                    "tasklist",
+                    "tasklist.exe"
+                ]
             }
         ]
     },
@@ -27,5 +43,17 @@
             "step": 1,
             "action": "Investigate immediately."
         }
-    ]
+    ],
+    "thresholds": {
+        "aggregation": "distinct_count",
+        "unique_values_for": "process.name",
+        "count": 3,
+        "time_window_seconds": 300,
+        "group_by": [
+            "source.hostname",
+            "source.ip",
+            "user.name"
+        ],
+        "suppress_seconds": 1800
+    }
 }

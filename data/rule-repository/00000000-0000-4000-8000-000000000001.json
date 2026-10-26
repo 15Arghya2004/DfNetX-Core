@@ -4,9 +4,9 @@
     "description": "Detects Brute Force Authentication",
     "category": "Authentication",
     "severity": "high",
-    "confidence": 80,
-    "base_risk_score": 60,
-    "version": "1",
+    "confidence": 85,
+    "base_risk_score": 75,
+    "version": "3",
     "mitre_mapping": [
         {
             "tactic": "Credential Access",
@@ -14,11 +14,20 @@
         }
     ],
     "conditions": {
-        "all": [
+        "any": [
             {
                 "field": "event_type",
                 "operator": "in",
-                "value": ["auth_failure", "alert", "wazuh_alert"]
+                "value": [
+                    "auth_failure",
+                    "authentication_failure",
+                    "logon_failure"
+                ]
+            },
+            {
+                "field": "raw_event.rule.groups",
+                "operator": "contains",
+                "value": "authentication_failed"
             }
         ]
     },
@@ -27,5 +36,15 @@
             "step": 1,
             "action": "Investigate immediately."
         }
-    ]
+    ],
+    "thresholds": {
+        "aggregation": "count",
+        "count": 5,
+        "time_window_seconds": 300,
+        "group_by": [
+            "source.ip",
+            "destination.ip"
+        ],
+        "suppress_seconds": 900
+    }
 }

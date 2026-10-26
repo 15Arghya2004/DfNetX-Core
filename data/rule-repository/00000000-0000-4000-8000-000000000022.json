@@ -6,7 +6,7 @@
     "severity": "high",
     "confidence": 85,
     "base_risk_score": 75,
-    "version": "2",
+    "version": "3",
     "mitre_mapping": [
         {
             "tactic": "Initial Access",
@@ -30,17 +30,22 @@
             {
                 "field": "http.uri",
                 "operator": "contains",
-                "value": "<script>"
+                "value": "<script"
             },
             {
                 "field": "http.uri",
-                "operator": "contains",
-                "value": "select"
+                "operator": "regex_match",
+                "value": "(?<![a-z])union(?![a-z])[^&]*(?<![a-z])select(?![a-z])"
             },
             {
                 "field": "http.uri",
-                "operator": "contains",
-                "value": "exec"
+                "operator": "regex_match",
+                "value": "(?<![a-z])select(?![a-z])[^&]*(?<![a-z])from(?![a-z])"
+            },
+            {
+                "field": "http.uri",
+                "operator": "regex_match",
+                "value": "xp_cmdshell|(?<![a-z])exec(ute)?(\\s|\\+|%20)+(master|xp_|sp_)"
             },
             {
                 "field": "http.uri",
@@ -59,5 +64,15 @@
             "step": 1,
             "action": "Investigate immediately."
         }
-    ]
+    ],
+    "thresholds": {
+        "aggregation": "count",
+        "count": 1,
+        "time_window_seconds": 300,
+        "group_by": [
+            "source.ip",
+            "destination.ip"
+        ],
+        "suppress_seconds": 300
+    }
 }

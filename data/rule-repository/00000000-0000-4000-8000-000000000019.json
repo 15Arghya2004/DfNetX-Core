@@ -4,9 +4,9 @@
     "description": "Detects Kerberoasting",
     "category": "Credential Access",
     "severity": "high",
-    "confidence": 80,
-    "base_risk_score": 60,
-    "version": "1",
+    "confidence": 85,
+    "base_risk_score": 75,
+    "version": "3",
     "mitre_mapping": [
         {
             "tactic": "Credential Access",
@@ -17,8 +17,8 @@
         "all": [
             {
                 "field": "event_type",
-                "operator": "in",
-                "value": ["ticket_request", "alert", "wazuh_alert"]
+                "operator": "equals",
+                "value": "ticket_request"
             }
         ]
     },
@@ -27,5 +27,15 @@
             "step": 1,
             "action": "Investigate immediately."
         }
-    ]
+    ],
+    "thresholds": {
+        "aggregation": "distinct_count",
+        "unique_values_for": "raw_event.service_name",
+        "count": 5,
+        "time_window_seconds": 300,
+        "group_by": [
+            "source.ip"
+        ],
+        "suppress_seconds": 1800
+    }
 }

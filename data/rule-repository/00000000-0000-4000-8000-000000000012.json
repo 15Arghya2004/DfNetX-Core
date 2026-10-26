@@ -3,10 +3,10 @@
     "rule_name": "Scheduled Task Creation",
     "description": "Detects Scheduled Task Creation",
     "category": "Persistence",
-    "severity": "medium",
-    "confidence": 80,
-    "base_risk_score": 40,
-    "version": "1",
+    "severity": "low",
+    "confidence": 85,
+    "base_risk_score": 50,
+    "version": "3",
     "mitre_mapping": [
         {
             "tactic": "Persistence",
@@ -19,6 +19,11 @@
                 "field": "process.name",
                 "operator": "equals",
                 "value": "schtasks.exe"
+            },
+            {
+                "field": "process.command_line",
+                "operator": "contains",
+                "value": "/create"
             }
         ]
     },

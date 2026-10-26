@@ -4,9 +4,9 @@
     "description": "Detects Lateral Movement via SMB",
     "category": "Lateral Movement",
     "severity": "medium",
-    "confidence": 80,
-    "base_risk_score": 40,
-    "version": "1",
+    "confidence": 85,
+    "base_risk_score": 50,
+    "version": "3",
     "mitre_mapping": [
         {
             "tactic": "Lateral Movement",
@@ -19,6 +19,18 @@
                 "field": "destination.port",
                 "operator": "equals",
                 "value": 445
+            },
+            {
+                "field": "event_type",
+                "operator": "in",
+                "value": [
+                    "flow",
+                    "connection_attempt",
+                    "outbound_connection",
+                    "network_connection",
+                    "sysmon_event_3",
+                    "zeek_conn"
+                ]
             }
         ]
     },
@@ -27,5 +39,15 @@
             "step": 1,
             "action": "Investigate immediately."
         }
-    ]
+    ],
+    "thresholds": {
+        "aggregation": "distinct_count",
+        "unique_values_for": "destination.ip",
+        "count": 10,
+        "time_window_seconds": 300,
+        "group_by": [
+            "source.ip"
+        ],
+        "suppress_seconds": 1800
+    }
 }
