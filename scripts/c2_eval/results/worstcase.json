@@ -1,0 +1,116 @@
+{
+ "keys_per_rule_measured": 10000,
+ "per_rule": {
+  "C2 Beaconing Activity": {
+   "aggregation": "periodicity",
+   "entries_per_key": 25,
+   "bytes_per_key": 5197,
+   "keys_fired": 37
+  },
+  "Large Data Exfiltration": {
+   "aggregation": "sum",
+   "entries_per_key": 36,
+   "bytes_per_key": 5697,
+   "keys_fired": 0
+  },
+  "Tor Network Connection": {
+   "aggregation": "count",
+   "entries_per_key": 1,
+   "bytes_per_key": 244,
+   "keys_fired": 10000
+  },
+  "Lateral Movement via SMB": {
+   "aggregation": "distinct_count",
+   "entries_per_key": 9,
+   "bytes_per_key": 5743,
+   "keys_fired": 0
+  },
+  "Suricata Network Anomaly Detection": {
+   "aggregation": "count",
+   "entries_per_key": 1,
+   "bytes_per_key": 244,
+   "keys_fired": 10000
+  },
+  "Kerberoasting": {
+   "aggregation": "distinct_count",
+   "entries_per_key": 4,
+   "bytes_per_key": 5315,
+   "keys_fired": 0
+  },
+  "Suricata Web Application Attack": {
+   "aggregation": "count",
+   "entries_per_key": 1,
+   "bytes_per_key": 244,
+   "keys_fired": 10000
+  },
+  "Ransomware File Extension": {
+   "aggregation": "count",
+   "entries_per_key": 9,
+   "bytes_per_key": 5135,
+   "keys_fired": 0
+  },
+  "Low-and-Slow Brute Force Authentication": {
+   "aggregation": "count",
+   "entries_per_key": 19,
+   "bytes_per_key": 5218,
+   "keys_fired": 0
+  },
+  "Brute Force Authentication": {
+   "aggregation": "count",
+   "entries_per_key": 4,
+   "bytes_per_key": 5041,
+   "keys_fired": 0
+  },
+  "Suspicious PowerShell Execution": {
+   "aggregation": "count",
+   "entries_per_key": 1,
+   "bytes_per_key": 244,
+   "keys_fired": 10000
+  },
+  "RDP Abuse": {
+   "aggregation": "distinct_count",
+   "entries_per_key": 4,
+   "bytes_per_key": 5318,
+   "keys_fired": 0
+  },
+  "Network Port Scan": {
+   "aggregation": "distinct_count",
+   "entries_per_key": 14,
+   "bytes_per_key": 6326,
+   "keys_fired": 0
+  },
+  "Discovery Command Burst": {
+   "aggregation": "distinct_count",
+   "entries_per_key": 2,
+   "bytes_per_key": 3676,
+   "keys_fired": 0
+  },
+  "Suricata Network Scanner Detection": {
+   "aggregation": "count",
+   "entries_per_key": 1,
+   "bytes_per_key": 244,
+   "keys_fired": 10000
+  },
+  "Credential Dumping": {
+   "aggregation": "count",
+   "entries_per_key": 1,
+   "bytes_per_key": 243,
+   "keys_fired": 10000
+  },
+  "Wazuh High-Level Security Alert": {
+   "aggregation": "count",
+   "entries_per_key": 1,
+   "bytes_per_key": 243,
+   "keys_fired": 10000
+  },
+  "Suricata NIDS Signature Alert": {
+   "aggregation": "count",
+   "entries_per_key": 1,
+   "bytes_per_key": 243,
+   "keys_fired": 10000
+  }
+ },
+ "max_bytes_per_key": 6326,
+ "global_key_cap": 50000,
+ "worst_case_state_MB_at_global_cap": 301.6
+}

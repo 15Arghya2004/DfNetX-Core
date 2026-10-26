@@ -1,0 +1,214 @@
+{
+  "SYNTHETIC": true,
+  "NOT_EVALUATION_EVIDENCE": "generator and thresholds were designed by the same author",
+  "seed": 7,
+  "allowlist_beacon_dst": null,
+  "events": 1788,
+  "benign_events": 1256,
+  "attack_instances": 25,
+  "benign_instances": 219,
+  "alerts_total": 2178,
+  "alerts_true_positive_rule": 532,
+  "alerts_attack_wrong_rule": 10,
+  "alerts_on_benign": 1636,
+  "alerts_on_benign_excl_passthrough": 1616,
+  "alert_precision": 0.2443,
+  "instance_level": {
+    "TP": 25,
+    "FN": 0,
+    "FP_excl_passthrough": 219,
+    "TN": 0,
+    "precision": 0.1025,
+    "recall": 1.0,
+    "f1": 0.1859,
+    "fpr": 1.0,
+    "benign_instances_with_any_alert_incl_passthrough": 219
+  },
+  "per_scenario": {
+    "[attack] A1 brute force burst": {
+      "instances": 3,
+      "detected_or_alerted": 3,
+      "alerts": 90,
+      "rules": {
+        "Brute Force Authentication": 90
+      }
+    },
+    "[attack] A10 C2 beacon 50% jitter (evasion)": {
+      "instances": 1,
+      "detected_or_alerted": 1,
+      "alerts": 30,
+      "rules": {
+        "C2 Beaconing Activity": 30
+      }
+    },
+    "[attack] A2 vertical port scan": {
+      "instances": 2,
+      "detected_or_alerted": 2,
+      "alerts": 200,
+      "rules": {
+        "Network Port Scan": 200
+      }
+    },
+    "[attack] A3 C2 beacon (5% jitter)": {
+      "instances": 3,
+      "detected_or_alerted": 3,
+      "alerts": 90,
+      "rules": {
+        "C2 Beaconing Activity": 90
+      }
+    },
+    "[attack] A4 SMB fan-out": {
+      "instances": 2,
+      "detected_or_alerted": 2,
+      "alerts": 50,
+      "rules": {
+        "Lateral Movement via SMB": 50
+      }
+    },
+    "[attack] A5 RDP fan-out": {
+      "instances": 1,
+      "detected_or_alerted": 1,
+      "alerts": 8,
+      "rules": {
+        "RDP Abuse": 8
+      }
+    },
+    "[attack] A6 Kerberoasting": {
+      "instances": 2,
+      "detected_or_alerted": 2,
+      "alerts": 24,
+      "rules": {
+        "Kerberoasting": 24
+      }
+    },
+    "[attack] A7 XSS/SQLi URI": {
+      "instances": 5,
+      "detected_or_alerted": 5,
+      "alerts": 10,
+      "rules": {
+        "Suricata Web Application Attack": 5,
+        "Suricata Network Scanner Detection": 5
+      }
+    },
+    "[attack] A8 scanner user-agent": {
+      "instances": 5,
+      "detected_or_alerted": 5,
+      "alerts": 10,
+      "rules": {
+        "Suricata Web Application Attack": 5,
+        "Suricata Network Scanner Detection": 5
+      }
+    },
+    "[attack] A9 low-and-slow brute force (evasion)": {
+      "instances": 1,
+      "detected_or_alerted": 1,
+      "alerts": 30,
+      "rules": {
+        "Brute Force Authentication": 30
+      }
+    },
+    "[benign] B1 failed-login typo": {
+      "instances": 50,
+      "detected_or_alerted": 50,
+      "alerts": 63,
+      "rules": {
+        "Brute Force Authentication": 63
+      }
+    },
+    "[benign] B10 periodic monitoring agent (hard negative)": {
+      "instances": 2,
+      "detected_or_alerted": 2,
+      "alerts": 120,
+      "rules": {
+        "C2 Beaconing Activity": 120
+      }
+    },
+    "[benign] B11 few ports one server": {
+      "instances": 10,
+      "detected_or_alerted": 10,
+      "alerts": 30,
+      "rules": {
+        "Network Port Scan": 30
+      }
+    },
+    "[benign] B2 HTTPS browsing": {
+      "instances": 30,
+      "detected_or_alerted": 30,
+      "alerts": 600,
+      "rules": {
+        "C2 Beaconing Activity": 600
+      }
+    },
+    "[benign] B3 SMB to file servers": {
+      "instances": 40,
+      "detected_or_alerted": 40,
+      "alerts": 152,
+      "rules": {
+        "Lateral Movement via SMB": 152
+      }
+    },
+    "[benign] B4 admin RDP": {
+      "instances": 2,
+      "detected_or_alerted": 2,
+      "alerts": 5,
+      "rules": {
+        "RDP Abuse": 5
+      }
+    },
+    "[benign] B5 normal TGS": {
+      "instances": 40,
+      "detected_or_alerted": 40,
+      "alerts": 86,
+      "rules": {
+        "Kerberoasting": 86
+      }
+    },
+    "[benign] B6 normal HTTP GET": {
+      "instances": 20,
+      "detected_or_alerted": 20,
+      "alerts": 200,
+      "rules": {
+        "Suricata Web Application Attack": 100,
+        "Suricata Network Scanner Detection": 100
+      }
+    },
+    "[benign] B7 fileinfo non-exe": {
+      "instances": 10,
+      "detected_or_alerted": 10,
+      "alerts": 30,
+      "rules": {
+        "Suricata Executable File Inspection": 30
+      }
+    },
+    "[benign] B8 Wazuh lvl3 PAM": {
+      "instances": 10,
+      "detected_or_alerted": 10,
+      "alerts": 250,
+      "rules": {
+        "C2 Beaconing Activity": 50,
+        "Kerberoasting": 50,
+        "Brute Force Authentication": 50,
+        "Wazuh Rootcheck Anomaly": 50,
+        "Network Port Scan": 50
+      }
+    },
+    "[benign] B9 Suricata POLICY alert": {
+      "instances": 5,
+      "detected_or_alerted": 5,
+      "alerts": 100,
+      "rules": {
+        "C2 Beaconing Activity": 20,
+        "Kerberoasting": 20,
+        "Brute Force Authentication": 20,
+        "Network Port Scan": 20,
+        "Suricata NIDS Signature Alert": 20
+      }
+    }
+  },
+  "latency_ms_per_event": {
+    "mean": 121.583,
+    "p50": 107.392,
+    "p95": 208.001,
+    "max": 813.021
+  }
+}
