@@ -22,29 +22,36 @@ class RDFExecutor:
         return self.evaluate_condition_block(event, conds)
 
     def evaluate_condition_block(self, event, block):
-        """Recursively evaluates nested logical condition blocks (all/any)."""
+        """Recursively evaluates nested logical condition blocks.
+
+        Semantics (all keys optional, combined with AND):
+          all  - every item must hold
+          any  - at least one item must hold
+          none - no item may hold (exclusions / allow-lists)
+        Previously a block containing both ``all`` and ``any`` returned after
+        ``all`` and silently ignored ``any`` (finding C2b).
+        """
         if not isinstance(block, dict):
             return False
 
-        # Support AND logic
         if "all" in block:
             for cond in block["all"]:
                 if not self.evaluate_sub_condition(event, cond):
                     return False
-            return True
 
-        # Support OR logic
         if "any" in block:
-            for cond in block["any"]:
-                if self.evaluate_sub_condition(event, cond):
-                    return True
-            return False
+            if not any(self.evaluate_sub_condition(event, cond) for cond in block["any"]):
+                return False
+
+        if "none" in block:
+            if any(self.evaluate_sub_condition(event, cond) for cond in block["none"]):
+                return False
 
         return True
 
     def evaluate_sub_condition(self, event, cond):
         """Evaluates an item in a condition list, which can be a single condition or a nested block."""
-        if "all" in cond or "any" in cond:
+        if "all" in cond or "any" in cond or "none" in cond:
             return self.evaluate_condition_block(event, cond)
         return self.matcher.evaluate_condition(event, cond)
 

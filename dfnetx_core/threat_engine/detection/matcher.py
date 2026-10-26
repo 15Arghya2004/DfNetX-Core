@@ -163,7 +163,12 @@ class EventMatcher:
         return False
 
     def evaluate_rule(self, event, rule):
-        """Evaluates detection conditions (all/any) for a signature rule."""
+        """Evaluates detection conditions for a signature rule.
+
+        ``all`` (every item), ``any`` (at least one) and ``none`` (no item) are
+        combined with AND. Previously ``any`` was ignored whenever ``all`` was
+        present (finding C2b).
+        """
         detection = rule.get("conditions", {})
         if not detection:
             return True
@@ -172,12 +177,13 @@ class EventMatcher:
             for cond in detection["all"]:
                 if not self.evaluate_condition(event, cond):
                     return False
-            return True
 
         if "any" in detection:
-            for cond in detection["any"]:
-                if self.evaluate_condition(event, cond):
-                    return True
-            return False
+            if not any(self.evaluate_condition(event, cond) for cond in detection["any"]):
+                return False
+
+        if "none" in detection:
+            if any(self.evaluate_condition(event, cond) for cond in detection["none"]):
+                return False
 
         return True

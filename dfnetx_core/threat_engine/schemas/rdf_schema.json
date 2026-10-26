@@ -50,6 +50,10 @@
         "any": {
           "type": "array",
           "items": { "$ref": "#/definitions/rule_field_condition" }
+        },
+        "none": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/rule_field_condition" }
         }
       }
     },
