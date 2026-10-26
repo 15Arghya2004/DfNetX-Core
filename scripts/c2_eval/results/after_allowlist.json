@@ -1,0 +1,184 @@
+{
+  "SYNTHETIC": true,
+  "NOT_EVALUATION_EVIDENCE": "generator and thresholds were designed by the same author",
+  "seed": 7,
+  "allowlist_beacon_dst": "10.0.0.50",
+  "events": 1788,
+  "benign_events": 1256,
+  "attack_instances": 25,
+  "benign_instances": 219,
+  "alerts_total": 47,
+  "alerts_true_positive_rule": 25,
+  "alerts_attack_wrong_rule": 3,
+  "alerts_on_benign": 19,
+  "alerts_on_benign_excl_passthrough": 0,
+  "alert_precision": 0.5319,
+  "instance_level": {
+    "TP": 25,
+    "FN": 0,
+    "FP_excl_passthrough": 0,
+    "TN": 219,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "fpr": 0.0,
+    "benign_instances_with_any_alert_incl_passthrough": 5
+  },
+  "per_scenario": {
+    "[attack] A1 brute force burst": {
+      "instances": 3,
+      "detected_or_alerted": 3,
+      "alerts": 6,
+      "rules": {
+        "Brute Force Authentication": 3,
+        "Low-and-Slow Brute Force Authentication": 3
+      }
+    },
+    "[attack] A10 C2 beacon 50% jitter (evasion)": {
+      "instances": 1,
+      "detected_or_alerted": 1,
+      "alerts": 1,
+      "rules": {
+        "C2 Beaconing Activity": 1
+      }
+    },
+    "[attack] A2 vertical port scan": {
+      "instances": 2,
+      "detected_or_alerted": 2,
+      "alerts": 2,
+      "rules": {
+        "Network Port Scan": 2
+      }
+    },
+    "[attack] A3 C2 beacon (5% jitter)": {
+      "instances": 3,
+      "detected_or_alerted": 3,
+      "alerts": 3,
+      "rules": {
+        "C2 Beaconing Activity": 3
+      }
+    },
+    "[attack] A4 SMB fan-out": {
+      "instances": 2,
+      "detected_or_alerted": 2,
+      "alerts": 2,
+      "rules": {
+        "Lateral Movement via SMB": 2
+      }
+    },
+    "[attack] A5 RDP fan-out": {
+      "instances": 1,
+      "detected_or_alerted": 1,
+      "alerts": 1,
+      "rules": {
+        "RDP Abuse": 1
+      }
+    },
+    "[attack] A6 Kerberoasting": {
+      "instances": 2,
+      "detected_or_alerted": 2,
+      "alerts": 2,
+      "rules": {
+        "Kerberoasting": 2
+      }
+    },
+    "[attack] A7 XSS/SQLi URI": {
+      "instances": 5,
+      "detected_or_alerted": 5,
+      "alerts": 5,
+      "rules": {
+        "Suricata Web Application Attack": 5
+      }
+    },
+    "[attack] A8 scanner user-agent": {
+      "instances": 5,
+      "detected_or_alerted": 5,
+      "alerts": 5,
+      "rules": {
+        "Suricata Network Scanner Detection": 5
+      }
+    },
+    "[attack] A9 low-and-slow brute force (evasion)": {
+      "instances": 1,
+      "detected_or_alerted": 1,
+      "alerts": 1,
+      "rules": {
+        "Low-and-Slow Brute Force Authentication": 1
+      }
+    },
+    "[benign] B1 failed-login typo": {
+      "instances": 50,
+      "detected_or_alerted": 0,
+      "alerts": 0,
+      "rules": {}
+    },
+    "[benign] B10 periodic monitoring agent (hard negative)": {
+      "instances": 2,
+      "detected_or_alerted": 0,
+      "alerts": 0,
+      "rules": {}
+    },
+    "[benign] B11 few ports one server": {
+      "instances": 10,
+      "detected_or_alerted": 0,
+      "alerts": 0,
+      "rules": {}
+    },
+    "[benign] B2 HTTPS browsing": {
+      "instances": 30,
+      "detected_or_alerted": 0,
+      "alerts": 0,
+      "rules": {}
+    },
+    "[benign] B3 SMB to file servers": {
+      "instances": 40,
+      "detected_or_alerted": 0,
+      "alerts": 0,
+      "rules": {}
+    },
+    "[benign] B4 admin RDP": {
+      "instances": 2,
+      "detected_or_alerted": 0,
+      "alerts": 0,
+      "rules": {}
+    },
+    "[benign] B5 normal TGS": {
+      "instances": 40,
+      "detected_or_alerted": 0,
+      "alerts": 0,
+      "rules": {}
+    },
+    "[benign] B6 normal HTTP GET": {
+      "instances": 20,
+      "detected_or_alerted": 0,
+      "alerts": 0,
+      "rules": {}
+    },
+    "[benign] B7 fileinfo non-exe": {
+      "instances": 10,
+      "detected_or_alerted": 0,
+      "alerts": 0,
+      "rules": {}
+    },
+    "[benign] B8 Wazuh lvl3 PAM": {
+      "instances": 10,
+      "detected_or_alerted": 0,
+      "alerts": 0,
+      "rules": {}
+    },
+    "[benign] B9 Suricata POLICY alert": {
+      "instances": 5,
+      "detected_or_alerted": 5,
+      "alerts": 19,
+      "rules": {
+        "Suricata NIDS Signature Alert": 19
+      }
+    }
+  },
+  "latency_ms_per_event": {
+    "mean": 76.791,
+    "p50": 75.615,
+    "p95": 91.553,
+    "max": 179.646
+  }
+}

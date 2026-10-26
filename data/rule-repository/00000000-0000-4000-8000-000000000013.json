@@ -4,9 +4,9 @@
     "description": "Detects Registry Run Keys",
     "category": "Persistence",
     "severity": "high",
-    "confidence": 80,
-    "base_risk_score": 60,
-    "version": "1",
+    "confidence": 85,
+    "base_risk_score": 75,
+    "version": "3",
     "mitre_mapping": [
         {
             "tactic": "Persistence",
@@ -19,6 +19,28 @@
                 "field": "process.command_line",
                 "operator": "contains",
                 "value": "CurrentVersion\\Run"
+            }
+        ],
+        "any": [
+            {
+                "field": "process.command_line",
+                "operator": "contains",
+                "value": "reg add"
+            },
+            {
+                "field": "process.command_line",
+                "operator": "contains",
+                "value": "reg.exe add"
+            },
+            {
+                "field": "process.command_line",
+                "operator": "contains",
+                "value": "Set-ItemProperty"
+            },
+            {
+                "field": "process.command_line",
+                "operator": "contains",
+                "value": "New-ItemProperty"
             }
         ]
     },

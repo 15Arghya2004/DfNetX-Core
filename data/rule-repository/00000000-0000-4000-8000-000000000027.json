@@ -6,7 +6,7 @@
     "severity": "medium",
     "confidence": 85,
     "base_risk_score": 50,
-    "version": "2",
+    "version": "3",
     "mitre_mapping": [
         {
             "tactic": "Defense Evasion",
@@ -38,5 +38,15 @@
             "step": 1,
             "action": "Investigate immediately."
         }
-    ]
+    ],
+    "thresholds": {
+        "aggregation": "count",
+        "count": 1,
+        "time_window_seconds": 300,
+        "group_by": [
+            "source.ip",
+            "destination.ip"
+        ],
+        "suppress_seconds": 300
+    }
 }

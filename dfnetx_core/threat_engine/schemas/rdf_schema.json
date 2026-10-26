@@ -50,16 +50,47 @@
         "any": {
           "type": "array",
           "items": { "$ref": "#/definitions/rule_field_condition" }
+        },
+        "none": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/rule_field_condition" }
         }
       }
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["single_event", "correlation", "behavioral"]
     },
     "thresholds": {
       "type": "object",
       "required": ["count", "time_window_seconds"],
       "properties": {
-        "count": { "type": "integer" },
-        "time_window_seconds": { "type": "integer" },
-        "unique_values_for": { "type": "string" }
+        "count": { "type": "number", "minimum": 1 },
+        "time_window_seconds": { "type": "integer", "minimum": 1, "maximum": 86400 },
+        "unique_values_for": { "type": "string" },
+        "aggregation": { "type": "string", "enum": ["count", "distinct_count", "sum", "periodicity"] },
+        "sum_field": { "type": "string" },
+        "group_by": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "suppress_seconds": { "type": "integer", "minimum": 0 },
+        "max_entries_per_key": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "time_basis": { "type": "string", "enum": ["event", "processing"] },
+        "periodicity": {
+          "type": "object",
+          "properties": {
+            "min_events": { "type": "integer", "minimum": 3, "maximum": 64 },
+            "max_cv": { "type": "number", "minimum": 0 },
+            "min_interval_seconds": { "type": "number", "minimum": 0 },
+            "merge_seconds": { "type": "number", "minimum": 0 },
+            "trim_fraction": { "type": "number", "minimum": 0, "maximum": 0.25 },
+            "relaxed": {
+              "type": "object",
+              "properties": {
+                "min_events": { "type": "integer", "minimum": 3, "maximum": 64 },
+                "max_cv": { "type": "number", "minimum": 0 }
+              }
+            }
+          }
+        }
       }
     },
     "correlation": {

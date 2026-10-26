@@ -4,9 +4,9 @@
     "description": "Detects Ransomware File Extension",
     "category": "Ransomware",
     "severity": "critical",
-    "confidence": 80,
-    "base_risk_score": 40,
-    "version": "1",
+    "confidence": 85,
+    "base_risk_score": 75,
+    "version": "3",
     "mitre_mapping": [
         {
             "tactic": "Impact",
@@ -27,5 +27,15 @@
             "step": 1,
             "action": "Investigate immediately."
         }
-    ]
+    ],
+    "thresholds": {
+        "aggregation": "count",
+        "count": 10,
+        "time_window_seconds": 60,
+        "group_by": [
+            "source.hostname",
+            "source.ip"
+        ],
+        "suppress_seconds": 1800
+    }
 }

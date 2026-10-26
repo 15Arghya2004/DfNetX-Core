@@ -33,11 +33,9 @@ class RDFConditionParser:
                 compiled.append(self.compile_condition(cond))
             detection["all"] = compiled
 
-        if "any" in detection:
-            compiled = []
-            for cond in detection["any"]:
-                compiled.append(self.compile_condition(cond))
-            detection["any"] = compiled
+        for block_key in ("any", "none"):
+            if block_key in detection:
+                detection[block_key] = [self.compile_condition(cond) for cond in detection[block_key]]
 
         # Compile thresholds unique value configurations if present
         return rule
